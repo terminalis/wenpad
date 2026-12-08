@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <!-- Only the site's own scripts run. Vite's development server adds styles as style elements. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="theme-color" content="#F4EFE6" />
+    <meta name="description" content="Get WenPad for Windows or Linux, with git and GitHub built in." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://wenpad.com/install/" />
+    <meta property="og:title" content="Install WenPad" />
+    <meta property="og:description" content="Get WenPad for Windows or Linux, with git and GitHub built in." />
+    <meta property="og:image" content="https://wenpad.com/landing/link-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="WenPad. An IDE? A word processor? It's just plain text." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Install WenPad</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/wenpad-logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <script src="/theme.js"></script>
+    <script type="module" src="/src/site/install.ts"></script>
+  </head>
+  <body class="site install-page">
+    <header class="site-bar shown">
+      <a class="brand" href="/" aria-label="WenPad home"><img src="/wenpad-logo.svg" alt="" width="36" height="36"><strong>WenPad</strong></a>
+    </header>
+    <main>
+      <section class="install-head" aria-labelledby="install-title">
+        <div class="install-art" aria-hidden="true"><div class="install-snippet"><div class="install-snippet-bar"><span class="install-snippet-tile">YAML</span>wenpad.yaml</div><pre><span class="install-snippet-number">1</span><span class="syntax-comment"># WenPad: an IDE? A word processor? It's just plain text</span>
+<span class="install-snippet-number">2</span>name: <span class="syntax-string">"WenPad"</span>
+<span class="install-snippet-number">3</span>edits: <span class="syntax-string">"Markdown, notes, code and config files"</span>
+<span class="install-snippet-number">4</span>saves: <span class="syntax-string">"straight back to the file you opened"</span>
+<span class="install-snippet-number">5</span>account: <span class="syntax-keyword">false</span>  <span class="syntax-comment"># no account needed</span>
+<span class="install-snippet-number">6</span>drafts: <span class="syntax-string">"kept in this app until you save"</span>
+<span class="install-snippet-number">7</span>offline: <span class="syntax-keyword">true</span>
+<span class="install-snippet-number">8</span>history: <span class="syntax-number">20</span>  <span class="syntax-comment"># recent saves of each file</span>
+<span class="install-snippet-number">9</span>languages:
+<span class="install-snippet-number">10</span>  - Markdown
+<span class="install-snippet-number">11</span>  - plain text
+<span class="install-snippet-number">12</span>  - JSON
+<span class="install-snippet-number">13</span>  - YAML
+<span class="install-snippet-number">14</span>  - CSS</pre></div></div>
+        <div class="install-head-copy">
+          <h1 id="install-title">Install WenPad</h1>
+          <p>Get WenPad for Windows or Linux, with git and GitHub built in.</p>
+        </div>
+      </section>
+      <div class="install-cards">
+        <section class="install-card" data-card="windows" aria-labelledby="windows-title">
+          <h2 id="windows-title">Windows</h2>
+          <p>Windows 10 (version 1903 or later) or Windows 11, 64-bit.</p>
+          <p class="install-actions"><a class="action primary" data-main href="https://apps.microsoft.com/detail/9N5TJDKJHTXD" target="_blank" rel="noopener noreferrer">Get it from Microsoft Store</a></p>
+        </section>
+        <section class="install-card" data-card="linux" aria-labelledby="linux-title">
+          <h2 id="linux-title">Linux</h2>
+          <p>64-bit (x86_64), as a Flatpak.</p>
+          <div class="install-terminal">
+            <small>In a terminal:</small>
+            <div class="install-command">
+              <code tabindex="0">flatpak install --user https://terminalis.github.io/packages/flatpak/wenpad.flatpakref</code>
+              <button type="button" class="install-copy" aria-label="Copy command" title="Copy command"><svg class="app-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666" /><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1" /></svg></button>
+            </div>
+            <p class="install-status" role="status" aria-live="polite"></p>
+          </div>
+          <p class="install-actions"><a class="action" data-main href="https://terminalis.github.io/packages/flatpak/wenpad.flatpakref" target="_blank" rel="noopener noreferrer">Download Flatpak</a></p>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <a class="brand" href="/" aria-label="WenPad home"><img src="/wenpad-logo.svg" alt="" width="36" height="36"><strong>WenPad</strong></a>
+      <nav class="site-legal" aria-label="Legal"><a href="/privacy.html" rel="noopener noreferrer">Privacy Policy</a><a href="/terms.html" rel="noopener noreferrer">Terms of Service</a><a href="/THIRD_PARTY_NOTICES.txt" rel="noopener noreferrer">Third-party notices</a></nav>
+    </footer>
+  </body>
+</html>

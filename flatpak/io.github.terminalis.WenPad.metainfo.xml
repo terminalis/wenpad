@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.terminalis.WenPad</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>WenPad</name>
+  <summary>Write Markdown, notes, code and config files</summary>
+  <developer id="io.github.terminalis">
+    <name>WenPad</name>
+  </developer>
+
+  <description>
+    <p>
+      WenPad is a writing app for Markdown, notes, code and config files. Open a file or a whole folder,
+      format with a toolbar you already know, and save straight back to the file it came from.
+    </p>
+    <ul>
+      <li>Write Markdown, then switch to Preview to read the finished page, with tables, maths, diagrams and emoji</li>
+      <li>Plain text, JSON, YAML, HTML, CSS, JavaScript and TypeScript open with their own syntax colours</li>
+      <li>Open a folder, find the file you need and save each one back where it came from</li>
+      <li>Unsaved changes are kept until you save; Diff shows what changed, and version history keeps your recent saves</li>
+    </ul>
+    <p>
+      In a folder that is a git repository, saving also records your files in the repository's own history,
+      with a message that says what changed, and Version history lists each file's commits. Start a repository
+      to give any other folder git history. Git is built in, so there's nothing else to install. Sign in to
+      GitHub to clone, sync and publish your repositories.
+    </p>
+    <p>
+      WenPad has no accounts of its own, and signing in to GitHub is optional. Your files stay on your
+      computer, and go to GitHub only when you sync or publish a repository. WenPad reaches only the files and
+      folders you choose, and reads git's own settings for the name and email it records with your saves.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.github.terminalis.WenPad.desktop</launchable>
+  <provides>
+    <binary>wenpad</binary>
+  </provides>
+
+  <url type="homepage">https://wenpad.com</url>
+  <url type="bugtracker">https://github.com/terminalis/wenpad/issues</url>
+  <url type="vcs-browser">https://github.com/terminalis/wenpad</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Writing Markdown with the formatting toolbar</caption>
+      <image>https://wenpad.com/landing/listing-write-edit.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The finished page in Preview</caption>
+      <image>https://wenpad.com/landing/listing-write-preview.png</image>
+    </screenshot>
+  </screenshots>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#3e8e7e</color>
+    <color type="primary" scheme_preference="dark">#3e8e7e</color>
+  </branding>
+
+  <content_rating type="oars-1.1"/>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+
+  <releases>
+    <release version="1.0.0" date="2026-12-08">
+      <description>
+        <p>The first release of WenPad: a writing app for Markdown, notes, code and config files, with git built in and sync with GitHub.</p>
+      </description>
+    </release>
+  </releases>
+</component>

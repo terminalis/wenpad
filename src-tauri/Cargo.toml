@@ -1,0 +1,59 @@
+# No version: the app's version lives in package.json, which tauri.conf.json points at (Tauri's
+# recommended way). Rust code that needs it reads it from Tauri (app.package_info().version), never
+# env!("CARGO_PKG_VERSION").
+[package]
+name = "wenpad"
+description = "WenPad's desktop app: the web app in a Tauri window."
+edition = "2021"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# generate_context! writes the plugin settings in tauri.conf.json with serde_json.
+serde_json = "1"
+# No default dialog backend: Linux turns on the portal one below, and Windows needs none.
+tauri-plugin-dialog = { version = "2", default-features = false }
+tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-persisted-scope = "2"
+tauri-plugin-single-instance = "2"
+# Git for repository folders, with libgit2 built in. HTTPS goes through Windows' own WinHTTP, or OpenSSL on Linux.
+git2 = { version = "0.21", features = ["vendored-libgit2", "https"] }
+# Turns the git commands' results into what the page receives.
+serde = { version = "1", features = ["derive"] }
+# GitHub's sign-in and its API, through the system's TLS: Windows' own, or OpenSSL on Linux as libgit2 uses. No
+# default features, so reqwest's own TLS stack isn't built.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json"] }
+# Waiting between polls while the writer signs in.
+tokio = { version = "1", features = ["time"] }
+
+[target.'cfg(windows)'.dependencies]
+# For the webview settings in webview.rs: the version Tauri itself uses, so it builds once.
+webview2-com = "0.39"
+# For the webview settings in webview.rs and the GitHub sign-in in Credential Manager: the version Tauri itself uses,
+# so it builds once.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Security_Credentials"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# File dialogs through the desktop portal: the only way a Flatpak reaches the user's files.
+tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
+# For the webview settings in webview.rs: the versions Tauri itself uses, so each builds once.
+webkit2gtk = "2.0"
+gtk = "0.18"
+# The GitHub sign-in, in a file encrypted with the key the Secret portal gives the Flatpak. OpenSSL does the
+# encryption, as it is linked already.
+oo7 = { version = "0.7", default-features = false, features = ["tokio", "openssl_crypto"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
