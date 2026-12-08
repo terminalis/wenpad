@@ -47,6 +47,7 @@
    390×800 for upright phones). */
 .doorway {
   --u: min(calc(100cqw / 1280), calc(100svh / 800));
+  --edge: max(calc(80 * var(--u)), calc((100cqw - 1120px) / 2));
   container-type: inline-size;
   position: relative;
   display: grid;
@@ -62,7 +63,7 @@
 /* Centred on the screen's height; on phones, in the space above the faded file. */
 .doorway-copy {
   position: absolute;
-  left: calc(80 * var(--u));
+  left: var(--edge);
   top: 50%;
   translate: 0 -50%;
   width: calc(580 * var(--u));
@@ -82,7 +83,7 @@
 }
 .doorway-links {
   position: absolute;
-  left: calc(80 * var(--u));
+  left: var(--edge);
   bottom: max(24px, calc(40 * var(--u)));
   display: flex;
   align-items: center;
@@ -310,7 +311,7 @@
   background: var(--warm);
 }
 .farewell .door {
-  left: calc(-308 * var(--u));
+  left: calc(max(0px, var(--gutter) - 80px) - 308 * var(--u));
   top: 50%;
   translate: 0 -50%;
 }
@@ -683,9 +684,9 @@
 }
 .doorway-snippet {
   position: absolute;
-  left: calc(600 * var(--u));
+  left: calc(var(--edge) + 520 * var(--u));
+  right: calc(-140 * var(--u));
   top: calc(110 * var(--u));
-  width: calc(820 * var(--u));
   border: 1px solid var(--line);
   border-radius: calc(14 * var(--u));
   background: var(--surface);
