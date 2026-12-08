@@ -42,8 +42,8 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dw
 # File dialogs through the desktop portal: the only way a Flatpak reaches the user's files.
 tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
 # For the webview settings in webview.rs: the versions Tauri itself uses, so each builds once.
-webkit2gtk = "2.0"
-gtk = "0.18"
+webkit2gtk = "3"
+gtk = "0.19"
 # The GitHub sign-in, in a file encrypted with the key the Secret portal gives the Flatpak. OpenSSL does the
 # encryption, as it is linked already.
 oo7 = { version = "0.7", default-features = false, features = ["tokio", "openssl_crypto"] }
