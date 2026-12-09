@@ -27,7 +27,7 @@ for (const demo of document.querySelectorAll<HTMLElement>('.demo[data-shots]')) 
   demo.innerHTML = names.map((name, i) =>
     `<div class="shot${place(i)}" data-shot="${name}">${picture(name, 'light')}${picture(name, 'dark')}</div>`).join('');
 }
-// Screenshots are not part of the offline copy; without them a section shows its text alone.
+// A screenshot that fails to load leaves its section showing its text alone.
 for (const image of document.querySelectorAll<HTMLImageElement>('.demo img'))
   image.addEventListener('error', () => image.closest('.demo')!.classList.add('unavailable'));
 

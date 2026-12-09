@@ -662,12 +662,12 @@ export function start(version: { revive?: Revive; extensions?: Extensions } = {}
     if (pending) navigate(pending);
   })();
 }
-/** Before an update reloads WenPad: waits for a save under way, settles the editor and stores every open draft.
+/** Before WenPad's window closes: waits for a save under way, settles the editor and stores every open draft.
  * False when one can't be stored. */
 export async function saveDrafts() {
   await fileSave;
   if (!(await settle())) return false;
   if (await flushAll()) return true;
-  notice('Some drafts could not be saved. Export them before updating WenPad.');
+  notice('Some drafts could not be saved. Export them before closing WenPad.');
   return false;
 }
