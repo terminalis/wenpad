@@ -234,7 +234,7 @@ test('the story leads with git and GitHub, then four more sections, the question
     'In the app, on this device, until you save. Quitting asks about every unsaved file.',
     "No. Preview is read-only and shows source snippets for anything it can't render fully. Switching views leaves "
       + 'your source and undo history unchanged.',
-    'Yes. WenPad works offline from the start.',
+    'Yes. Everything except GitHub sign-in, clone, sync and publish works without a connection.',
   ]);
   await expect(page.locator('.landing-faq details')).toHaveCount(0);
   await expect(page.locator('.farewell p')).toHaveText('No account needed.');

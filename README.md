@@ -17,7 +17,7 @@ WenPad has no accounts of its own; it can sign in to GitHub to sync repositories
 - **More than Markdown.** Plain text, JSON, YAML, HTML, CSS, JavaScript and TypeScript open with their own syntax colours.
 - **Bring the whole folder.** Open a folder, find the file you need and save each one back where it came from.
 - **Nothing gets lost.** Unsaved changes wait on your device until you save. Diff shows what changed since your last save, and version history keeps your recent saves so you can compare or restore them.
-- **Works offline.** WenPad works offline from the start.
+- **Works offline.** Everything except GitHub sign-in, clone, sync and publish works without a connection.
 
 Your documents stay ordinary files that open in any other app.
 

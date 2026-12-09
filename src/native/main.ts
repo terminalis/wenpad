@@ -1,6 +1,5 @@
 // The desktop app: the shared app in a Tauri window, with the browser's file API provided by Tauri, the
-// files the system asks WenPad to open, and git and GitHub for repository folders. It has no landing page and no
-// offline copy.
+// files the system asks WenPad to open, and git and GitHub for repository folders. It has no landing page.
 import './git.css';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
