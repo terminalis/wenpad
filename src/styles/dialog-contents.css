@@ -1,0 +1,181 @@
+.table-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1.6rem);
+  gap: .2rem;
+  margin: .7rem 0;
+}
+.table-grid button {
+  min-width: 0;
+  min-height: 0;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.table-grid button[data-selected="true"] {
+  background: var(--warm);
+  border-color: var(--accent);
+}
+.table-grid button:hover {
+  background: var(--hover);
+}
+.table-size {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.symbol-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  max-width: 23rem;
+  margin: .7rem 0;
+}
+.symbol-choices button {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 4px;
+}
+.insert-dialog output {
+  display: block;
+  margin-bottom: .7rem;
+}
+.utility-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.details-dialog {
+  --dialog-width: 520px;
+}
+/* File details: muted labels in a column as wide as the longest, each beside the first line of its value. */
+.details-dialog th,
+.details-dialog td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  line-height: 24px;
+  text-align: left;
+  vertical-align: top;
+}
+.details-dialog th {
+  width: 1%;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.details-dialog td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+/* A path's folders wrap as whole pieces; one too long for the line still breaks. */
+.details-path > span {
+  display: inline-block;
+  max-width: 100%;
+}
+.details-dialog tr:last-child > * {
+  border-bottom: 0;
+}
+.details-help {
+  margin: 8px 12px 12px;
+  line-height: 18px;
+}
+/* File changed on disk: Compare beside the message. */
+.disk-change-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.disk-change-message p {
+  flex: 1;
+  margin: 0;
+}
+/* Linked resources reuses those rows: the kind's icon, the target and its line, then its actions; a long target
+   wraps. */
+.resource-list .version-row {
+  align-items: flex-start;
+}
+.resource-kind {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.resource-list .version-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  max-width: 50%;
+}
+.resource-list .version-label {
+  gap: 2px;
+}
+.resource-url {
+  overflow-wrap: anywhere;
+  font-family: var(--font-document-mono);
+}
+.resource-note {
+  color: var(--muted);
+  text-align: right;
+}
+.command-dialog {
+  --dialog-width: 520px;
+}
+.command-results {
+  max-height: 45vh;
+  overflow: auto;
+}
+.command-results button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  text-align: left;
+  font-size: 15px;
+}
+.command-results .menu-path {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.command-results .key-caps {
+  margin-left: auto;
+}
+/* Image from folder: thumbnails under their folders' names. */
+.image-dialog {
+  --dialog-width: 640px;
+}
+.image-groups h3 {
+  margin-bottom: 8px;
+}
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.workspace-dialog .image-choice {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  text-align: center;
+}
+.image-choice img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  background: var(--code);
+  object-fit: contain;
+}
+.image-choice span {
+  font-size: 12px;
+}

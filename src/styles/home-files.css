@@ -1,0 +1,389 @@
+.home-content {
+  padding: 52px var(--gutter) 72px;
+}
+.home-content h2 {
+  margin: 0 0 18px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+.home-favourites {
+  margin-bottom: 52px;
+}
+/* Favourites' heading carries the view and sort buttons at its right end. */
+.favourites-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.favourites-head > h2 {
+  margin: 0;
+}
+.favourite-tools {
+  display: flex;
+  gap: 4px;
+}
+.favourite-tools > button {
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+}
+.favourite-tools > button:hover,
+.favourite-tools > button[aria-expanded="true"] {
+  color: var(--ink);
+}
+.favourite-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, min(200px, 100%));
+  gap: 20px;
+}
+/* Recently worked on: the name button stretches over its row, so the whole row opens the file. */
+.recent-head,
+.recent-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 190px 140px 40px;
+  column-gap: 16px;
+  align-items: center;
+}
+.recent-head {
+  padding: 0 8px 10px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.recent-head > span:first-child {
+  grid-column: span 2;
+}
+.recent-list {
+  border-top: 1px solid var(--line);
+}
+.recent-row {
+  position: relative;
+  grid-template-areas: "tile name state when more";
+  min-height: 66px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.recent-row:hover {
+  background: var(--surface);
+}
+.recent-row:has(.recent-open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.file-tile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-panel);
+  background: var(--warm);
+  color: var(--accent);
+  font: 700 11px var(--font-primary);
+  letter-spacing: .02em;
+}
+.recent-row > .file-tile {
+  grid-area: tile;
+}
+.recent-name {
+  grid-area: name;
+  min-width: 0;
+  padding: 10px 0;
+}
+/* The name buttons of recent rows and favourite cards stretch over their row or card. */
+.recent-open,
+.favourite-open {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+.recent-open:hover,
+.favourite-open:hover {
+  background: none;
+}
+.recent-open:focus-visible,
+.favourite-open:focus-visible {
+  outline: none;
+}
+.recent-open::after,
+.favourite-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.recent-open {
+  display: block;
+  max-width: 100%;
+  font-size: 16px;
+}
+.recent-folder {
+  display: flex;
+  --icon: 15px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.recent-details {
+  display: contents;
+}
+.recent-state {
+  grid-area: state;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.recent-state[data-state="saved"] {
+  color: var(--muted);
+}
+.state-mark {
+  --icon: 14px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.recent-state[data-state="local"] .state-mark::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+.recent-when {
+  grid-area: when;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* A file's ⋯ sits above the name button that stretches over its row or card. */
+.file-more {
+  position: relative;
+  --icon: 18px;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+}
+.recent-row > .file-more {
+  grid-area: more;
+}
+.file-more:hover {
+  color: var(--accent);
+}
+/* With a Recent files shown limit, the list ends by saying so and offers the rest. */
+.recent-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.recent-more button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.recent-more button:hover {
+  background: none;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 44px 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-panel);
+  color: var(--muted);
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.empty strong {
+  color: var(--ink);
+  font-size: 17px;
+}
+.empty .app-icon {
+  --icon: 40px;
+  margin-bottom: 6px;
+}
+/* Under Recently worked on's heading, where the files' states are read: where unsaved work is kept. */
+.recent-section > h2 {
+  margin-bottom: 8px;
+}
+.storage-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 72ch;
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.storage-note .app-icon {
+  --icon: 18px;
+  margin-top: 2px;
+}
+.favourite-card {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  overflow: hidden;
+}
+.favourite-card:hover {
+  border-color: var(--muted);
+}
+.favourite-card:has(.favourite-open:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.favourite-thumbnail {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--surface);
+}
+/* Lay out a page at reading size with Preview's typography, then shrink the entire page into its thumbnail. */
+.favourite-preview {
+  width: 400%;
+  min-height: 1100px;
+  padding: 80px 88px;
+  transform: scale(.25);
+  transform-origin: top left;
+  color: var(--ink);
+  pointer-events: none;
+  user-select: none;
+}
+.favourite-preview-empty {
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  padding: 20px;
+  transform: none;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.favourite-caption {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 11px 4px 11px 12px;
+  border-top: 1px solid var(--line);
+}
+.favourite-caption > .file-more {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+.favourite-caption > .file-tile {
+  grid-row: span 2;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius);
+  font-size: 9px;
+}
+.favourite-open {
+  font-size: 15px;
+}
+.favourite-caption small {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .home-content {
+    padding: 36px var(--gutter) 48px;
+  }
+  .home-content h2 {
+    font-size: 23px;
+  }
+  .home-favourites {
+    margin-bottom: 40px;
+  }
+  /* Favourites scroll sideways instead of stacking full-width cards. */
+  .favourite-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 156px;
+    gap: 14px;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 4px var(--gutter) 8px;
+    scroll-padding-inline: var(--gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .favourite-card {
+    scroll-snap-align: start;
+  }
+  /* The ⋯ takes the type tile's room in a phone's narrow card; the type stays written under the name. */
+  .favourite-caption {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .favourite-caption > .file-tile {
+    display: none;
+  }
+  .favourite-caption small {
+    grid-column: 1;
+  }
+  .favourite-caption > .file-more {
+    grid-column: 2;
+    width: 44px;
+    height: 44px;
+  }
+  .recent-head,
+  .recent-folder {
+    display: none;
+  }
+  /* State and time move under the name; the whole row and a 44px Remove are the touch targets. */
+  .recent-row {
+    grid-template-columns: 40px minmax(0, 1fr) 44px;
+    grid-template-areas: "tile name more" "tile details more";
+    column-gap: 14px;
+    min-height: 72px;
+    padding: 10px 0 10px 2px;
+  }
+  .recent-name {
+    padding: 0;
+  }
+  .recent-details {
+    grid-area: details;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .recent-state {
+    color: var(--ink);
+  }
+  .recent-when::before {
+    content: "·";
+    margin-right: 6px;
+  }
+  .recent-row > .file-more {
+    width: 44px;
+    height: 44px;
+  }
+}

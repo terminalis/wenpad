@@ -1,0 +1,110 @@
+.preferences-dialog {
+  --dialog-width: 500px;
+}
+.preferences-dialog [role=tablist] {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+.preferences-dialog [role=tab] {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 600;
+}
+.preferences-dialog [role=tab] > span {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+.preferences-dialog [role=tab][aria-selected=true] {
+  color: var(--accent);
+}
+.preferences-dialog [role=tab][aria-selected=true] > span::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--accent);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.preferences-dialog [role=tab]:focus-visible {
+  outline-offset: -4px;
+}
+.preferences-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 8px;
+}
+.preferences-dialog [role=tabpanel] {
+  min-height: 264px;
+}
+.preferences-dialog .preferences-hint {
+  margin: 12px 0 0;
+}
+.preferences-dialog #preferences-panel-0 > .preferences-hint {
+  padding: 4px 12px 0;
+}
+.substitution-table {
+  table-layout: fixed;
+  margin-top: 16px;
+}
+.substitution-table .substitution-toggle {
+  width: 40px;
+}
+.substitution-table .substitution-action {
+  width: 36px;
+}
+.substitution-table th {
+  padding: 0 5px 5px;
+  text-align: left;
+  font-weight: 600;
+}
+.substitution-table td {
+  padding: 6px 5px;
+  text-align: left;
+  vertical-align: middle;
+}
+.substitution-table td:first-child {
+  padding-left: 12px;
+}
+.substitution-table input[type=text] {
+  padding: 7px 8px;
+}
+.substitution-table .substitution-rule td {
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.substitution-table .substitution-empty {
+  padding: 20px 12px;
+  color: var(--muted);
+}
+.preferences-dialog .preferences-icon-button {
+  --icon: 18px;
+  width: 30px;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .preferences-dialog .preference-option {
+    gap: 14px;
+    padding-inline: 4px;
+  }
+  .preferences-dialog #preferences-panel-0 > .preferences-hint {
+    padding-inline: 4px;
+  }
+  .substitution-table .substitution-toggle {
+    width: 28px;
+  }
+  .substitution-table td:first-child {
+    padding-left: 0;
+  }
+}

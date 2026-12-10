@@ -1,0 +1,237 @@
+/* All workspace dialogs share a shell, fields and action hierarchy. */
+.workspace-dialog {
+  width: var(--dialog-width, fit-content);
+  min-width: min(360px, calc(100vw - 32px));
+  max-width: min(var(--dialog-width, 460px), calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+  font-size: 14px;
+  line-height: 20px;
+}
+.workspace-dialog::backdrop {
+  background: var(--scrim);
+}
+.workspace-dialog:modal:has(~ .workspace-dialog:modal)::backdrop {
+  background: transparent;
+}
+.workspace-dialog[open],
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+}
+.dialog-form {
+  min-height: 0;
+  margin: 0;
+}
+/* The title row: the heading, then the ✕ of a dialog that only shows information. */
+.dialog-title {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.workspace-dialog h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 32px;
+}
+.workspace-dialog .dialog-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  min-height: 32px;
+  margin: 0 -8px 0 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.workspace-dialog .dialog-close:hover:where(:not(:disabled)) {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--ink);
+}
+.dialog-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  margin: -4px;
+  padding: 4px;
+}
+.dialog-body > :first-child {
+  margin-top: 0;
+}
+.dialog-body > :last-child {
+  margin-bottom: 0;
+}
+.dialog-body > :has(+ [role=alert]:empty) {
+  margin-bottom: 0;
+}
+.workspace-dialog :is(p, .dialog-hint, [role=alert]) {
+  contain: inline-size;
+}
+.workspace-dialog :where(label) {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+}
+.workspace-dialog :where(input:not([type=checkbox]):not([type=radio]), select) {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+}
+.workspace-dialog :where(input[type=checkbox], input[type=radio]) {
+  display: inline-block;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+/* Checkbox rows in dialogs. */
+.workspace-dialog :is(.dialog-option, .preference-option) {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.workspace-dialog .preference-option {
+  margin: 0;
+  padding: 8px 12px;
+}
+.workspace-dialog :where(button, a.action) {
+  min-height: 36px;
+  margin: 0;
+  padding: 7px 16px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.dialog-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 24px;
+}
+.workspace-dialog .dialog-actions > button {
+  min-width: 80px;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 8px 24px;
+}
+/* Destructive choices are red: outlined, or filled when they are the dialog's main action. Others are plain buttons. */
+.dialog-actions > button.danger:not(.primary) {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.workspace-dialog [role=alert] {
+  margin: 12px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 20px;
+}
+:is(.help-topic, .start-dialog, .shortcuts-dialog, .image-groups) h3 {
+  margin: 16px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+:is(.help-topic, .image-groups) h3:first-child {
+  margin-top: 0;
+}
+:is(.shortcuts-dialog, .image-groups) h3 {
+  color: var(--muted);
+  font-size: 13px;
+}
+.workspace-dialog table {
+  width: 100%;
+  border-collapse: collapse;
+}
+/* Hints in dialogs. */
+.dialog-hint,
+.preferences-hint,
+.details-help {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.dialog-drag-handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.dialog-drag-handle.dragging {
+  cursor: grabbing;
+}
+/* Version history: one row per version, actions on the same line. */
+.version-list {
+  margin: 12px 0 0;
+}
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.version-label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.version-label small {
+  font-size: 12px;
+}
+.version-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+/* A choice laid out as a row: its name in bold, what it does under it; a destructive one in red. */
+.workspace-dialog .choice-row {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  text-align: left;
+}
+.choice-row small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.workspace-dialog .choice-row.danger {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+/* A footer button set apart at the left, such as Version history's Clear, its icon before its name. */
+.workspace-dialog .dialog-actions > button.apart {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+@media (max-width: 600px) {
+  .workspace-dialog {
+    padding: 20px;
+  }
+  .workspace-dialog .dialog-actions > button {
+    padding-inline: 20px;
+  }
+}

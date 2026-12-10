@@ -1,0 +1,186 @@
+/* Home's warm band, with the landing's colour, type and logo. */
+.home-header {
+  display: flex;
+  align-items: center;
+  height: 76px;
+  padding: 0 var(--gutter);
+  background: var(--warm);
+}
+.home-header > .brand {
+  margin-right: auto;
+}
+.home-header > .home-menu-trigger {
+  font-size: 21px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.home-header > .home-menu-trigger:hover,
+.home-drawer .home-drawer-close:hover {
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.home-welcome {
+  position: relative;
+  overflow: hidden;
+  padding: 36px var(--gutter) 56px;
+  background: var(--warm);
+}
+/* The band's backdrop sits in the content column, like the words: cut off at the column's right edge, not the window's. */
+.home-art {
+  position: absolute;
+  inset: 0 var(--gutter);
+  overflow: hidden;
+  pointer-events: none;
+}
+/* A faint editor window, well clear of the 480px the words and buttons wrap within (a 64–140px gap that grows
+   with the window), running off the column edge and the band's bottom. It is decoration, so it stays faint. */
+.home-snippet {
+  position: absolute;
+  top: 28px;
+  left: calc(480px + clamp(64px, (100% - 480px) * 0.25, 140px));
+  width: 640px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-window);
+  opacity: 0.14;
+}
+.home-snippet-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  font: 600 14px var(--font-secondary);
+}
+.home-snippet-bar .file-tile {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius);
+  font-size: 8px;
+}
+.home-snippet pre {
+  margin: 0;
+  padding: 14px 0;
+  font: 15px/1.7 var(--font-document-mono);
+}
+.home-snippet-number {
+  display: inline-block;
+  width: 3ch;
+  margin-right: 2ch;
+  color: var(--muted);
+  text-align: right;
+}
+.home-welcome-copy {
+  position: relative;
+  max-width: 480px;
+}
+.home-welcome .document-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.home-welcome .document-actions button {
+  min-height: 50px;
+  padding: 0 24px;
+  gap: 10px;
+  border-radius: var(--radius);
+  font-size: 17px;
+}
+#folders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+#folders-label {
+  width: 100%;
+  color: var(--muted);
+  font-size: 15px;
+}
+/* A recent folder: a pill holding its open button and the × that takes it off Home. */
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.folder-chip:hover {
+  border-color: var(--accent);
+}
+#folders .folder-chip > button {
+  border: 0;
+  background: transparent;
+}
+#folders .folder-open {
+  min-height: 38px;
+  padding: 0 6px 0 16px;
+  gap: 8px;
+  border-radius: 999px;
+  font-size: 15px;
+}
+#folders .folder-remove {
+  width: 30px;
+  height: 30px;
+  margin-right: 4px;
+  padding: 0;
+  border-radius: 50%;
+}
+#folders .folder-remove:hover {
+  color: var(--accent);
+}
+#folders .app-icon {
+  --icon: 18px;
+  color: var(--muted);
+}
+/* On the warm band a hovered button keeps its own surface, so it does not vanish into the band. */
+.home-welcome .document-actions button:not(.primary):hover,
+.folder-chip:hover {
+  background: var(--surface);
+}
+.reassurance {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 22px 0 0;
+  color: var(--muted);
+}
+.reassurance::before {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .home-header {
+    height: 64px;
+  }
+  .home-header .brand strong {
+    font-size: 23px;
+  }
+  /* The editor window needs more room than a phone has beside the words. */
+  .home-art {
+    display: none;
+  }
+  .home-welcome {
+    padding-top: 22px;
+    padding-bottom: 36px;
+  }
+  /* New file and the last button take a row each; the two Open buttons share the one between. */
+  .home-welcome .document-actions {
+    gap: 10px;
+  }
+  .home-welcome .document-actions > :is(.primary, :last-child) {
+    grid-column: 1 / -1;
+  }
+  .home-welcome .document-actions button {
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 16px;
+  }
+  #folders {
+    margin-top: 22px;
+  }
+  #folders .folder-open {
+    min-height: 44px;
+  }
+}

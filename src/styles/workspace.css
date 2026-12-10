@@ -1,0 +1,441 @@
+/* Workspace: header, tools row, side panels, writing column and recovery bar. */
+#workspace {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.workspace-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 62px;
+  padding: 6px 18px;
+  background: var(--bg);
+  flex-shrink: 0;
+}
+/* The saved "hide the menus" choice; phones keep the header, which holds Save. */
+.workspace-header.menus-hidden {
+  display: none;
+}
+.workspace-header .brand img {
+  width: 31px;
+  height: 31px;
+}
+.document-identity {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.workspace-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  flex-shrink: 0;
+  background: var(--bg);
+}
+.workspace-tools > button {
+  font-size: 13px;
+  padding: 3px 10px;
+  min-width: 0;
+}
+.workspace-tools > .segmented {
+  justify-self: center;
+  font-size: 14px;
+}
+#documents-toggle {
+  justify-self: start;
+}
+#repository-toggle {
+  justify-self: end;
+}
+.workspace-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+.workspace-body > aside {
+  width: 225px;
+  flex-shrink: 0;
+  padding: 20px 18px;
+  overflow: auto;
+}
+.workspace-body > aside h2 {
+  font-family: var(--font-secondary);
+  font-size: 14px;
+  margin: 0 0 18px;
+}
+.workspace-body > aside p {
+  font-size: 14px;
+}
+.workspace-body > aside input {
+  width: 100%;
+  font-size: 13px;
+  margin: 10px 0 20px;
+}
+/* Open Files: each file's row (its name and ⋯), then its headings while shown. */
+.open-document {
+  margin: 4px -7px;
+}
+.open-document-row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+/* The current file's whole row is marked, chevron and buttons included, as the Folder panel marks its row. */
+.open-document-row:has(> .open-document-name[aria-current="true"]) {
+  background: var(--warm);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.open-document button {
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  padding: 9px 8px;
+}
+.open-document-name {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.open-document .open-document-more {
+  --icon: 18px;
+  flex: none;
+  padding: 5px;
+  color: var(--muted);
+}
+.open-headings {
+  margin-bottom: 6px;
+}
+.open-document .open-headings button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.writing-column {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+}
+#editor {
+  padding: 30px 48px 24px;
+  max-width: 930px;
+  width: 100%;
+  margin: 0 auto;
+  flex: 1;
+  background: var(--surface);
+  color: var(--ink);
+}
+/* The status line stays at the bottom of the writing column while the document scrolls. */
+.editor-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  /* Equal sides keep the save state at the middle, whatever each side holds. */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  margin: 0 20px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  background: var(--surface);
+}
+.editor-footer button {
+  border: 0;
+  background: transparent;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+.editor-status,
+.editor-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+}
+/* A problem wraps beside Focus rather than being cut short. */
+.editor-report {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  min-width: 0;
+  text-align: end;
+}
+.editor-footer #focus-toggle {
+  flex-shrink: 0;
+}
+.hide-documents #documents-panel,
+.hide-repository #repository-panel,
+.focus-mode #documents-panel,
+.focus-mode #repository-panel {
+  display: none;
+}
+.focus-mode .workspace-header,
+.focus-mode .menus,
+.focus-mode .formatting-row,
+.focus-mode .workspace-tools {
+  display: none;
+}
+/* Room below the last line so typewriter scrolling can centre it. */
+.focus-mode #editor {
+  padding-bottom: 50vh;
+}
+.recovery-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px;
+  background: var(--surface);
+}
+#draft-status {
+  flex: 1 1 280px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.document-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+#document-title {
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 0;
+  font-family: var(--font-primary);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 24px;
+  text-align: left;
+}
+#favourite {
+  --icon: 18px;
+  flex: 0 0 28px;
+  padding: 2px 4px;
+  border: 0;
+}
+#details,
+#copy-path {
+  --icon: 18px;
+  flex: 0 0 28px;
+  height: 28px;
+  padding: 4px;
+  border: 0;
+}
+.workspace-header :where(#document-title, #favourite, #details, #copy-path) {
+  background: transparent;
+}
+.workspace-header .menus > details > summary {
+  padding: 2px 7px;
+  border-radius: var(--radius);
+}
+.workspace-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#version-history {
+  --icon: 24px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+}
+.save-split {
+  display: flex;
+}
+#documents-toggle[aria-expanded="false"] > [data-icon^="layout-sidebar"],
+#repository-toggle[aria-expanded="false"] > [data-icon^="layout-sidebar"] {
+  transform: rotate(180deg);
+}
+#workspace:fullscreen {
+  background: var(--bg);
+  width: 100%;
+  height: 100%;
+}
+#access-bar,
+#disk-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+#disk-change p {
+  margin: 0;
+  flex: 1 1 240px;
+}
+/* Unsaved changes: a dot after the file name (the row also gets an accessible description). */
+.open-document-name[data-unsaved] {
+  padding-right: 24px;
+}
+.open-document-name[data-unsaved]::after {
+  position: absolute;
+  right: 9px;
+  top: calc(50% - 4px);
+}
+/* Save is filled while there is something to save and outlined once the file matches the disk. */
+.save-split.saved > button {
+  background: var(--surface);
+  color: var(--accent);
+}
+.save-split.saved > button:hover {
+  background: var(--raised);
+  filter: none;
+}
+/* Menus button: phones only. It shows and hides the menu row. */
+#menus-toggle {
+  display: none;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+}
+#menus-toggle[aria-expanded=true] {
+  background: var(--warm);
+}
+/* Panel toggles: sidebar icons with labels; file and folder icons once the labels are hidden. */
+.workspace-tools > button > :is([data-icon="files"], [data-icon="folder"]) {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .workspace-body > aside {
+    width: 185px;
+    padding: 17px 12px;
+  }
+  #editor {
+    padding: 28px 30px;
+  }
+}
+@media (max-width: 760px) {
+  .workspace-tools > .segmented {
+    font-size: 12px;
+  }
+  .workspace-tools {
+    padding: 6px 10px;
+  }
+  .workspace-tools > button {
+    font-size: 12px;
+  }
+  .workspace-body > aside {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 245px;
+    z-index: 50;
+    background: var(--surface);
+    box-shadow: var(--shadow-popover);
+  }
+  #documents-panel {
+    left: 0;
+  }
+  #editor {
+    padding: 25px 25px;
+  }
+  /* Phone: logo, title and Save share the first row; the menus take the whole second row. */
+  .workspace-header {
+    position: relative;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    min-height: 0;
+    padding: 6px 12px;
+  }
+  .workspace-header .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .workspace-header .document-identity {
+    display: contents;
+  }
+  .workspace-header .document-title-row {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .workspace-header-actions {
+    grid-column: 3;
+    grid-row: 1;
+    gap: 4px;
+  }
+  .workspace-header .menus {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .workspace-header .menus > details {
+    position: static;
+  }
+  /* Drawers dim the document behind them; tapping it closes them (workspace.ts). */
+  body:not(:has(.workspace-dialog:modal)) #workspace:not(.focus-mode):not(.hide-documents) .workspace-body::after,
+  body:not(:has(.workspace-dialog:modal)) #workspace:not(.focus-mode):not(.hide-repository) .workspace-body::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 45;
+    background: var(--scrim);
+  }
+}
+@media (max-width: 600px) {
+  .workspace-tools .panel-label {
+    display: none;
+  }
+  /* The file's details take the first row, the save state and Focus share the second, and a report gets a row of its
+     own beneath. */
+  .editor-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .editor-status,
+  #file-status {
+    grid-column: 1 / -1;
+  }
+  .editor-report {
+    display: contents;
+    text-align: start;
+  }
+  .editor-footer #focus-toggle {
+    grid-area: 2 / 2;
+  }
+  #menus-toggle {
+    display: inline-flex;
+  }
+  .workspace-header:not(.menus-open) .menus {
+    display: none;
+  }
+  #workspace:not(.focus-mode) .workspace-header.menus-hidden {
+    display: grid;
+  }
+  /* The title needs the room; File › Add/remove favourite, Details and Copy path stay in the menu. */
+  #favourite,
+  #details,
+  #copy-path {
+    display: none;
+  }
+  .workspace-tools > button > [data-icon^="layout-sidebar"] {
+    display: none;
+  }
+  .workspace-tools > button > :is([data-icon="files"], [data-icon="folder"]) {
+    display: inline-block;
+  }
+}

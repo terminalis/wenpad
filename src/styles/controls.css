@@ -1,0 +1,241 @@
+/* Shared controls. */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 2px;
+  background: var(--surface);
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  padding: 5px 18px;
+  white-space: nowrap;
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--ink);
+  box-shadow: var(--shadow-small);
+}
+/* Round icon buttons. */
+.home-header > .home-menu-trigger,
+.home-drawer .home-drawer-close,
+.file-more,
+.favourite-tools > button,
+#version-history,
+.workspace-toolbar .toolbar-menu-toggle,
+.preferences-dialog .preferences-icon-button,
+#menus-toggle {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+#notice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  width: max-content;
+  z-index: 110;
+  background: var(--warm);
+  box-shadow: var(--shadow-popover);
+  border: 1px solid var(--accent);
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  animation: notice-enter 200ms ease-out;
+}
+@keyframes notice-enter {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+#notice > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#notice > button {
+  flex: none;
+}
+#notice > button:not(.primary) {
+  border-color: transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--accent) 90%, var(--ink));
+  font-weight: 600;
+}
+/* Buttons that are plain until hovered. */
+#notice > button:not(.primary):hover,
+.preferences-dialog [role=tab]:hover,
+.preferences-dialog .preferences-icon-button:hover,
+.home-drawer .home-drawer-item:hover,
+.home-option:hover,
+.open-document .open-headings button:hover,
+.workspace-toolbar button:hover:not(:disabled),
+.toolbar-popup button:hover:not(:disabled),
+.find-card button:has(> .app-icon):hover:where(:not(:disabled)),
+.folder-row:hover:not(:disabled, [aria-current="true"]) {
+  background: var(--hover);
+}
+/* Empty, these take no room: a dialog that only shows information has no footer, and a file no report. */
+:is(#notice, .dialog-actions, .workspace-dialog [role=alert], .find-message, #file-status, .folder-tree ul):empty {
+  display: none;
+}
+.start-steps,
+.version-list,
+.recent-list,
+.open-headings,
+.folder-tree,
+.folder-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Names cut short to one line. */
+.recent-open,
+.favourite-open,
+.recent-folder > span,
+.open-document-name,
+.open-headings button,
+#document-title,
+.folder-name > span,
+.folder-row > span,
+.image-choice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The dot of unsaved changes and of Home's reassurance. */
+.reassurance::before,
+.recent-state[data-state="unsaved"] .state-mark::before,
+.open-document-name[data-unsaved]::after,
+.folder-row[data-unsaved]::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* Switches, on the accent when on, with a 3:1 edge when off: an option in Home's menu, and Favourite in a file's ⋯. */
+.home-switch,
+.menu-switch {
+  position: relative;
+  flex: none;
+  border-radius: 999px;
+  background: var(--control-line);
+}
+.home-switch::after,
+.menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-small);
+}
+.home-switch:checked,
+[aria-checked="true"] > .menu-switch {
+  background: var(--accent);
+}
+.home-switch:checked::after,
+[aria-checked="true"] > .menu-switch::after {
+  translate: var(--travel) 0;
+}
+.home-switch {
+  --knob: 18px;
+  --travel: 16px;
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  transition: background .15s;
+}
+.home-switch::after {
+  transition: translate .15s;
+}
+.menu-switch {
+  --knob: 14px;
+  --travel: 14px;
+  width: 34px;
+  height: 20px;
+  margin-left: 12px;
+}
+.toolbar-popup {
+  position: fixed;
+  z-index: 130;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  font-size: 14px;
+}
+.toolbar-popup:not(.toolbar-overflow) button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  line-height: 20px;
+}
+.toolbar-popup button:focus-visible {
+  outline-offset: -3px;
+}
+.toolbar-menu-check {
+  display: inline-flex;
+  flex: 0 0 20px;
+}
+/* Shortcut keys drawn as key caps. */
+.key-caps {
+  display: inline-flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+.key-caps kbd {
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: 12px/18px var(--font-secondary);
+  text-align: center;
+}
+@media (max-width: 1050px) {
+  .segmented button {
+    padding: 5px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #notice {
+    animation: none;
+  }
+  .home-switch,
+  .home-switch::after {
+    transition: none;
+  }
+}

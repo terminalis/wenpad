@@ -1,0 +1,156 @@
+/* A shared toolbar for prose and code; visibility is chosen in the customizer. */
+.formatting-row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 0 16px 4px;
+  padding: 6px 10px;
+  min-height: 48px;
+  border-radius: var(--radius-panel);
+  background: var(--warm);
+}
+#controls {
+  flex: 1;
+  min-width: 0;
+}
+.wenpad-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.workspace-toolbar {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+  gap: 0;
+}
+.workspace-toolbar .toolbar-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 6px;
+  border-inline-start: 1px solid var(--line);
+}
+.workspace-toolbar .toolbar-group.first-visible {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+.workspace-toolbar button[data-command],
+.toolbar-more,
+.toolbar-menu-toggle,
+.toolbar-zoom {
+  --icon: 18px;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  line-height: 20px;
+}
+.workspace-toolbar .toolbar-button-label {
+  display: none;
+}
+.workspace-toolbar button[data-command=heading] {
+  width: 48px;
+  gap: 4px;
+}
+.workspace-toolbar button[aria-pressed=true],
+.workspace-toolbar button[aria-expanded=true]:not(.toolbar-menu-toggle) {
+  background: color-mix(in srgb,var(--accent) 18%,var(--surface));
+  color: var(--accent);
+}
+.toolbar-more {
+  position: relative;
+  width: 39px;
+  padding-inline-start: 13px;
+}
+.toolbar-more::before {
+  content: "";
+  position: absolute;
+  inset-block: 4px;
+  inset-inline-start: 0;
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
+.toolbar-zoom {
+  width: 76px;
+  --icon: 14px;
+  padding-inline: 8px;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.toolbar-zoom > span {
+  flex: 1;
+  text-align: right;
+}
+.toolbar-menu-toggle {
+  margin-left: auto;
+}
+.toolbar-menu-toggle[aria-expanded=true] > .app-icon {
+  transform: rotate(180deg);
+}
+.toolbar-popup.toolbar-overflow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  padding: 6px;
+  background: var(--warm);
+}
+.workspace-toolbar .toolbar-overflow .toolbar-group {
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 0;
+}
+.workspace-toolbar .toolbar-overflow .toolbar-group + .toolbar-group {
+  border-inline-start: 1px solid var(--line);
+}
+.toolbar-popup button[aria-pressed=true] {
+  color: var(--accent);
+  background: color-mix(in srgb,var(--accent) 12%,transparent);
+}
+.toolbar-heading-menu [data-heading-level="1"] {
+  font-size: 24px;
+  line-height: 30px;
+}
+.toolbar-heading-menu [data-heading-level="2"] {
+  font-size: 21px;
+  line-height: 28px;
+}
+.toolbar-heading-menu [data-heading-level="3"] {
+  font-size: 18px;
+  line-height: 26px;
+}
+.toolbar-heading-menu [data-heading-level="4"] {
+  font-size: 16px;
+}
+.toolbar-heading-menu [data-heading-level="5"] {
+  font-size: 14px;
+  font-weight: 600;
+}
+.toolbar-heading-menu [data-heading-level="6"] {
+  font-size: 13px;
+  font-weight: 600;
+}
+.wenpad-controls button[data-command="heading"] > .app-icon[data-icon="chevron-down"] {
+  --icon: 14px;
+}
+@media (max-width: 760px) {
+  .formatting-row {
+    min-height: 40px;
+    margin: 0 8px 2px;
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 600px) {
+  /* Menus replaces the toolbar's ^ here, and a saved "hide the menus" choice must not hide Save on a phone. */
+  .formatting-row .toolbar-menu-toggle {
+    display: none;
+  }
+}
