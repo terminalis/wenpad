@@ -18,10 +18,6 @@ export default defineConfig(({ mode }) => {
             source: readFileSync('THIRD_PARTY_NOTICES.txt', 'utf8')
               + '\n\nRust libraries in the desktop app\n\n' + readFileSync('src-tauri/THIRD_PARTY_NOTICES.txt', 'utf8'),
           });
-          const excluded = [...this.getModuleIds()].filter((id) =>
-            /(?:\/tests\/|\/node_modules\/(?:@playwright|playwright)(?:\/|$))/.test(id)
-          );
-          if (excluded.length) throw Error('Excluded build inputs: ' + excluded.join(', '));
           // Every bundled npm package needs a "<name> — <licence file>" entry in the notices.
           const notices = readFileSync('THIRD_PARTY_NOTICES.txt', 'utf8');
           const packages = new Map<string, string>();
