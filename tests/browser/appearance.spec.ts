@@ -17,13 +17,25 @@ import {
 const radius = (locator: Locator) =>
   locator.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
 
-/** WCAG contrast ratio of two computed `rgb()`/`rgba()` colours (alpha ignored). */
+/** Red, green and blue from 0 to 255, then alpha, of a computed `rgb()`, `rgba()` or `color(srgb …)` colour. */
+function channels(colour: string) {
+  const [r, g, b, alpha = 1] = colour.match(/[\d.]+/g)!.map(Number);
+  const scale = colour.startsWith('color(') ? 255 : 1;
+  return [r * scale, g * scale, b * scale, alpha];
+}
+
+/** A computed colour as it shows over an opaque one. */
+function over(colour: string, ground: string) {
+  const [r, g, b, alpha] = channels(colour);
+  const under = channels(ground);
+  return `rgb(${[r, g, b].map((v, i) => v * alpha + under[i] * (1 - alpha)).join(', ')})`;
+}
+
+/** WCAG contrast ratio of two opaque computed colours. */
 function contrast(a: string, b: string) {
   const lum = (c: string) => {
-    const [r, g, bl] = c
-      .match(/[\d.]+/g)!
+    const [r, g, bl] = channels(c)
       .slice(0, 3)
-      .map(Number)
       .map((v) => v / 255)
       .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
@@ -277,6 +289,94 @@ for (const scheme of ['light', 'dark'] as const)
       expect(surface).toBe('rgb(31, 42, 68)');
       expect(surround).toBe('rgb(15, 20, 32)');
       expect(contrast(surface, surround)).toBeGreaterThanOrEqual(1.25);
+    }
+  });
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`selection, the pressed view, Diff lines and code colours stand out (${scheme})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openText(page, 'one\ntwo\n', 'lines.txt');
+    await editor(page).fill('one\nthree');
+    await page.getByRole('button', { name: 'Diff', exact: true }).click();
+    const background = (selector: string, pseudo?: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((el, pseudo) => getComputedStyle(el, pseudo).backgroundColor, pseudo);
+    const surface = await background('.writing-column');
+    const selected = over(await background('.diff-line code', '::selection'), surface);
+    const added = over(await background('.diff-add'), surface);
+    const removed = over(await background('.diff-remove'), surface);
+    expect(contrast(selected, surface)).toBeGreaterThanOrEqual(1.6);
+    expect(contrast(selected, added)).toBeGreaterThanOrEqual(1.25);
+    expect(contrast(selected, removed)).toBeGreaterThanOrEqual(1.25);
+    expect(contrast(removed, surface)).toBeGreaterThanOrEqual(1.25);
+    const view = page.getByRole('group', { name: 'Document view', exact: true });
+    await page.mouse.move(0, 0);
+    const [pressed, group] = await view.evaluate((el) =>
+      [el.querySelector('[aria-pressed="true"]')!, el].map(
+        (part) => getComputedStyle(part).backgroundColor,
+      ),
+    );
+    expect(contrast(pressed, group)).toBeGreaterThanOrEqual(1.6);
+    const token = (name: string) =>
+      page.evaluate((name) => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = `var(${name})`;
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      }, name);
+    const code = await token('--code');
+    for (const name of ['comment', 'string', 'url', 'keyword', 'number'])
+      expect(contrast(await token(`--syntax-${name}`), code), name).toBeGreaterThanOrEqual(4.5);
+  });
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`selected text is painted in a colour that stands out (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await newFile(page);
+    await editor(page).fill('a' + ' '.repeat(20) + 'b');
+    await editor(page).press('ControlOrMeta+a');
+    // The middle of the line is spaces, so only the selection's colour is painted there.
+    const { x, y } = await editor(page).locator('> div').evaluate((line) => {
+      const text = document.createRange();
+      text.selectNodeContents(line);
+      const box = text.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+    const painted = async (x: number, y: number) => {
+      const pixel = await page.screenshot({ clip: { x, y, width: 1, height: 1 } });
+      return page.evaluate(async (data) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const canvas = document.createElement('canvas').getContext('2d')!;
+        canvas.drawImage(image, 0, 0);
+        return `rgb(${[...canvas.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(', ')})`;
+      }, pixel.toString('base64'));
+    };
+    expect(contrast(await painted(x, y), await painted(x, y + 100))).toBeGreaterThanOrEqual(1.6);
+  });
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`every row of an entity diagram is readable (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openText(page, '```mermaid\nerDiagram\n  USER {\n    string name\n    string email\n  }\n```\n');
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    const diagram = readable(page).locator('.preview-diagram svg');
+    await expect(diagram).toBeVisible();
+    const text = await diagram
+      .getByText('email', { exact: true })
+      .evaluate((el) => getComputedStyle(el).color);
+    for (const row of ['odd', 'even']) {
+      const fill = await diagram
+        .locator(`.row-rect-${row} path`)
+        .first()
+        .evaluate((el) => getComputedStyle(el).fill);
+      expect(contrast(text, fill), row).toBeGreaterThanOrEqual(4.5);
     }
   });
 

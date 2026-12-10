@@ -80,61 +80,12 @@ test('the bar slides in once the doorway has gone, with Install', async ({ page 
   }
 });
 
-test('the ring zooms out, then opens the install page', async ({ page }) => {
+test('the ring opens the install page', async ({ page }) => {
   await page.goto('/');
+  await expect(ring(page)).toHaveAccessibleName('Install WenPad');
   await ring(page).click();
-  await expect(page.locator('.landing-portal')).toBeAttached();
   await expect(page).toHaveURL(/\/install\/$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Install WenPad', exact: true })).toBeVisible();
-});
-
-test('Enter on the focused ring zooms too', async ({ page }) => {
-  await page.goto('/');
-  await ring(page).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.landing-portal')).toBeAttached();
-  await expect(page).toHaveURL(/\/install\/$/);
-});
-
-test('the closing ring installs WenPad too', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('.farewell .ring')).toHaveAccessibleName('Install WenPad');
-  await page.locator('.farewell .ring').click();
-  await expect(page.locator('.landing-portal')).toBeAttached();
-  await expect(page).toHaveURL(/\/install\/$/);
-});
-
-/** The document listener runs after the ring's own handler; it records whether the ring cancelled the click, then
- * cancels the navigation itself. */
-const recordRingClick = (page: Page) => page.evaluate(() => document.addEventListener('click', e => {
-  (window as any).ringPrevented = e.defaultPrevented;
-  e.preventDefault();
-}, { once: true }));
-
-test('with reduced motion the ring is a plain link', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  await recordRingClick(page);
-  await ring(page).click();
-  expect(await page.evaluate(() => (window as any).ringPrevented)).toBe(false);
-  await expect(page.locator('.landing-portal')).toHaveCount(0);
-});
-
-test('a modified click on the ring keeps the browser default', async ({ page }) => {
-  await page.goto('/');
-  await recordRingClick(page);
-  await ring(page).click({ modifiers: ['ControlOrMeta'] });
-  expect(await page.evaluate(() => (window as any).ringPrevented)).toBe(false);
-  await expect(page.locator('.landing-portal')).toHaveCount(0);
-});
-
-test('coming back from the install page shows the landing, not the zoom', async ({ page }) => {
-  await page.goto('/');
-  await ring(page).click();
-  await expect(page).toHaveURL(/\/install\/$/);
-  await page.goBack();
-  await expect(ring(page)).toBeVisible();
-  await expect(page.locator('.landing-portal')).toHaveCount(0);
 });
 
 test('a Light or Dark choice made in the app applies on the site', async ({ page }) => {
@@ -247,6 +198,14 @@ test('the footer links to the policies and the notices', async ({ page }) => {
   for (const [name, href] of [['Privacy Policy', '/privacy.html'], ['Terms of Service', '/terms.html'], ['Third-party notices', '/THIRD_PARTY_NOTICES.txt']])
     await expect(legal.getByRole('link', { name, exact: true })).toHaveAttribute('href', href);
 });
+
+for (const path of ['/privacy.html', '/terms.html'])
+  test(`${path} follows the system's dark appearance`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(15, 20, 32)');
+    await expect(page.locator('body')).toHaveCSS('color', 'rgb(244, 239, 230)');
+  });
 
 test('no sideways scroll anywhere on the page', async ({ page }) => {
   await page.goto('/');

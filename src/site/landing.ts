@@ -1,4 +1,4 @@
-// The website's landing page: the slide-in bar, the rings' zoom to the install page, and the screenshots of the app.
+// The website's landing page: the slide-in bar and the screenshots of the app.
 import './site.css';
 import shots from './landing-shots.json';
 
@@ -41,25 +41,3 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>('a.brand'))
     event.preventDefault();
     window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
   });
-
-for (const ring of document.querySelectorAll<HTMLAnchorElement>('.ring'))
-  ring.addEventListener('click', event => enter(event, ring));
-// Coming back from the browser's history can show the page as it was left, covered by the zoom's circle.
-addEventListener('pageshow', () => document.querySelector('.landing-portal')?.remove());
-
-/** Zooms a circle out from the ring to fill the screen, then opens the ring's page; modified clicks and reduced
- * motion keep the plain link. */
-function enter(event: MouseEvent, ring: HTMLAnchorElement) {
-  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || reducedMotion()) return;
-  event.preventDefault();
-  if (document.querySelector('.landing-portal')) return;
-  const box = ring.getBoundingClientRect();
-  const x = box.left + box.width / 2, y = box.top + box.height / 2;
-  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  const portal = Object.assign(document.createElement('div'), { className: 'landing-portal' });
-  Object.assign(portal.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
-  document.body.append(portal);
-  const go = () => location.assign(ring.href);
-  portal.animate([{ transform: 'scale(0)' }, { transform: `scale(${(2 * reach) / box.width + 0.1})` }],
-    { duration: 700, easing: 'cubic-bezier(.7, 0, .25, 1)', fill: 'forwards' }).finished.then(go, go);
-}
