@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { writeEligibility } from '@/supported-syntax';
+import { unsupportedSyntax } from '@/supported-syntax';
 import { mount } from './mount';
 it.each([
   '+++\ntitle = "one"\n+++\nbody',
@@ -11,7 +11,7 @@ it.each([
   '\\[x\\]',
   '<table><tr><td colspan="2">x</td></tr></table>',
 ])('restricts %s', (source) => {
-  expect(writeEligibility(source).editable).toBe(false);
+  expect(unsupportedSyntax(source)).not.toEqual([]);
 });
 it.each([
   '---\ntitle: one\n---\nbody',
@@ -32,7 +32,7 @@ it.each([
   '[link][a]\n\n[a]: https://example.com',
   'www.example.com\n\n![image](missing.png)',
 ])('admits %s', (source) => {
-  expect(writeEligibility(source).editable).toBe(true);
+  expect(unsupportedSyntax(source)).toEqual([]);
 });
 it('Preview source fallback visibly escapes raw regions and returns to Edit', () => {
   const source = '\uFEFF# Title\r\n\r\n<script>window.bad=1</script>\r\n';

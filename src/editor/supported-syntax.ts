@@ -1,7 +1,7 @@
 import type { MdNode } from './parser';
 import { createProjection, markdownNodes } from './source-projection';
-import type { SyntaxIssue, WriteEligibility } from '../documents/types';
-export function writeEligibility(source: string): WriteEligibility {
+import type { SyntaxIssue } from '../documents/types';
+export function unsupportedSyntax(source: string): SyntaxIssue[] {
   const p = createProjection(source),
     issues: SyntaxIssue[] = [];
   const code: Array<[number, number]> = [];
@@ -53,5 +53,5 @@ export function writeEligibility(source: string): WriteEligibility {
       if (!last.reason.includes(issue.reason)) last.reason += ', ' + issue.reason;
     } else merged.push({ ...issue });
   }
-  return merged.length ? { editable: false, issues: merged } : { editable: true };
+  return merged;
 }

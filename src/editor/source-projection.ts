@@ -39,6 +39,19 @@ export function sourceLines(source: string): { start: number; text: string }[] {
 export function splice(source: string, from: number, to: number, text: string) {
   return source.slice(0, from) + text + source.slice(to);
 }
+/** Makes ordered edits that don't overlap. `map` takes an offset in `source` to the same text in the result. */
+export function applyEdits(source: string, edits: { from: number; to: number; text: string }[]) {
+  let result = '', end = 0;
+  for (const { from, to, text } of edits) {
+    result += source.slice(end, from) + text;
+    end = to;
+  }
+  return {
+    source: result + source.slice(end),
+    map: (at: number) => edits.reduce((mapped, { from, to, text }) => mapped +
+      (at >= to ? text.length - (to - from) : Math.min(0, text.length - Math.max(0, at - from))), at),
+  };
+}
 export function createProjection(source: string) {
   const bom = bomLength(source);
   const rawStarts = [bom], displayStarts = [0];

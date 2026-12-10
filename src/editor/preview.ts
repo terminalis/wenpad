@@ -6,7 +6,7 @@ import { safeURL } from './safe-url';
 import { FRONT_MATTER, headingAnchors } from './heading-anchors';
 import { syntaxSpans, commentRanges, type SourceRange } from './source-language';
 import { appendSource, fenceType, type DisplaySettings } from './display';
-import { writeEligibility } from './supported-syntax';
+import { unsupportedSyntax } from './supported-syntax';
 import { textNodes } from './preview-extras';
 const allowedTags = new Set('a p div span br hr ins sup sub mark em strong b i s del strike u code pre blockquote ul ol li table thead tbody tr th td img details summary kbd samp var dl dt dd abbr ruby rt rp'.split(' '));
 const embedTag = /^(?:iframe|embed|object)$/i;
@@ -148,9 +148,8 @@ function footnotes(
 }
 export function renderPreview(source: string, container: HTMLElement, settings: DisplaySettings) {
   const warnings = new Set<string>();
-  const eligibility = writeEligibility(source);
   // Raw HTML and footnotes render here; other unsupported syntax stays as source
-  const unsupported = eligibility.editable ? [] : eligibility.issues.filter(issue =>
+  const unsupported = unsupportedSyntax(source).filter(issue =>
     issue.reason !== 'raw HTML' && issue.reason !== 'footnotes');
   const hiddenComments = settings.showComments ? [] : commentRanges(source, 'markdown');
   for (const issue of unsupported)
