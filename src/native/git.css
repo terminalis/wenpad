@@ -15,9 +15,6 @@
   line-height: 18px;
 }
 #repository-panel .repository-section button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   padding: 4px 10px;
   font-size: 13px;
 }
@@ -31,7 +28,6 @@
   overflow: auto;
 }
 .start-entries .dialog-option {
-  min-height: 36px;
   margin: 0;
 }
 .save-group h3 {
@@ -56,7 +52,7 @@
   display: flex;
   align-items: center;
 }
-.account:empty {
+:is(.account, .clone-dialog [role=status], .github-status):empty {
   display: none;
 }
 .home-header > .account {
@@ -129,23 +125,4 @@
 .clone-list button {
   width: 100%;
   text-align: start;
-}
-.clone-dialog [role=status]:empty {
-  display: none;
-}
-/* The status footer's word on GitHub, and the Folder panel's count of edited files not there yet. */
-.github-status:empty {
-  display: none;
-}
-/* Home's four buttons, with Clone repository, in two rows of two; on narrow windows New file and Clone repository
-   take a row each, Open file and Open folder sharing the one between. The id outweighs the shared stylesheet's rules,
-   which load after this file. */
-#home .home-welcome .document-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-@media (max-width: 760px) {
-  #home .home-welcome .document-actions > :last-child {
-    grid-column: 1 / -1;
-  }
 }

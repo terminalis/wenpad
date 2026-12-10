@@ -64,9 +64,6 @@
 :is(.document-markdown, .favourite-preview) :is(b, strong) {
   font-weight: 600;
 }
-:is(.document-markdown, .favourite-preview) small {
-  font-family: inherit;
-}
 
 :is(.document-markdown, .favourite-preview) :is(ul, ol) {
   padding-left: 2em;
@@ -128,8 +125,4 @@
 .document-source pre,
 .document-diff pre {
   font: var(--document-source-font);
-}
-.document-source code,
-.document-diff pre code {
-  font: inherit;
 }

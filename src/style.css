@@ -61,9 +61,6 @@
     translate: 0 12px;
   }
 }
-#notice:empty {
-  display: none;
-}
 #notice > span {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -77,27 +74,112 @@
   color: color-mix(in srgb, var(--accent) 90%, var(--ink));
   font-weight: 600;
 }
-#notice > button:not(.primary):hover {
-  background: var(--hover);
-}
 @media (prefers-reduced-motion: reduce) {
   #notice {
     animation: none;
   }
 }
-.reassurance {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--muted);
+/* Buttons that are plain until hovered. */
+#notice > button:not(.primary):hover,
+.preferences-dialog [role=tab]:hover,
+.preferences-dialog .preferences-icon-button:hover,
+.home-drawer .home-drawer-item:hover,
+.home-option:hover,
+.open-document .open-headings button:hover,
+.workspace-toolbar button:hover:not(:disabled),
+.toolbar-popup button:hover:not(:disabled),
+.find-card button:has(> .app-icon):hover:where(:not(:disabled)),
+.folder-row:hover:not(:disabled, [aria-current="true"]) {
+  background: var(--hover);
 }
-.reassurance::before {
+/* Empty, these take no room: a dialog that only shows information has no footer, and a file no report. */
+:is(#notice, .dialog-actions, .workspace-dialog [role=alert], .find-message, #file-status, .folder-tree ul):empty {
+  display: none;
+}
+.start-steps,
+.version-list,
+.recent-list,
+.open-headings,
+.folder-tree,
+.folder-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Names cut short to one line. */
+.recent-open,
+.favourite-open,
+.recent-folder > span,
+.open-document-name,
+.open-headings button,
+#document-title,
+.folder-name > span,
+.folder-row > span,
+.image-choice span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The dot of unsaved changes and of Home's reassurance. */
+.reassurance::before,
+.recent-state[data-state="unsaved"] .state-mark::before,
+.open-document-name[data-unsaved]::after,
+.folder-row[data-unsaved]::after {
   content: "";
-  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--accent);
+}
+/* Switches, on the accent when on, with a 3:1 edge when off: an option in Home's menu, and Favourite in a file's ⋯. */
+.home-switch,
+.menu-switch {
+  position: relative;
+  flex: none;
+  border-radius: 999px;
+  background: var(--control-line);
+}
+.home-switch::after,
+.menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: var(--knob);
+  height: var(--knob);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-small);
+}
+.home-switch:checked,
+[aria-checked="true"] > .menu-switch {
+  background: var(--accent);
+}
+.home-switch:checked::after,
+[aria-checked="true"] > .menu-switch::after {
+  translate: var(--travel) 0;
+}
+.home-switch {
+  --knob: 18px;
+  --travel: 16px;
+  appearance: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  transition: background .15s;
+}
+.home-switch::after {
+  transition: translate .15s;
+}
+.menu-switch {
+  --knob: 14px;
+  --travel: 14px;
+  width: 34px;
+  height: 20px;
+  margin-left: 12px;
 }
 /* All workspace dialogs share a shell, fields and action hierarchy. */
 .workspace-dialog {
@@ -188,32 +270,10 @@
   gap: 8px;
   margin: 16px 0;
 }
-.workspace-dialog :where(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+.workspace-dialog :where(input:not([type=checkbox]):not([type=radio]), select) {
   display: block;
   width: 100%;
   min-height: 40px;
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-}
-.workspace-dialog :where(input[type=file]) {
-  padding: 4px;
-  font-size: 13px;
-}
-.workspace-dialog input[type=file]::file-selector-button {
-  min-height: 32px;
-  margin-right: 8px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
 }
 .workspace-dialog :where(input[type=checkbox], input[type=radio]) {
   display: inline-block;
@@ -259,10 +319,6 @@
   max-width: 100%;
   padding: 8px 24px;
 }
-/* A dialog that only shows information has no footer. */
-.dialog-actions:empty {
-  display: none;
-}
 /* Destructive choices are red: outlined, or filled when they are the dialog's main action. Others are plain buttons. */
 .dialog-actions > button.danger:not(.primary) {
   border-color: var(--danger);
@@ -274,8 +330,21 @@
   font-size: 13px;
   line-height: 20px;
 }
-.workspace-dialog [role=alert]:empty {
-  display: none;
+:is(.help-topic, .start-dialog, .shortcuts-dialog, .image-groups) h3 {
+  margin: 16px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+:is(.help-topic, .image-groups) h3:first-child {
+  margin-top: 0;
+}
+:is(.shortcuts-dialog, .image-groups) h3 {
+  color: var(--muted);
+  font-size: 13px;
+}
+.workspace-dialog table {
+  width: 100%;
+  border-collapse: collapse;
 }
 /* Hints in dialogs. */
 .dialog-hint,
@@ -284,9 +353,6 @@
   color: var(--muted);
   font-size: 13px;
   line-height: 20px;
-}
-.dialog-hint {
-  white-space: pre-wrap;
 }
 .table-grid {
   display: grid;
@@ -367,9 +433,6 @@
   background: var(--accent);
   border-radius: var(--radius) var(--radius) 0 0;
 }
-.preferences-dialog [role=tab]:hover {
-  background: var(--hover);
-}
 .preferences-dialog [role=tab]:focus-visible {
   outline-offset: -4px;
 }
@@ -389,9 +452,7 @@
   padding: 4px 12px 0;
 }
 .substitution-table {
-  width: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
   margin-top: 16px;
 }
 .substitution-table .substitution-toggle {
@@ -426,16 +487,11 @@
   color: var(--muted);
 }
 .preferences-dialog .preferences-icon-button {
+  --icon: 18px;
   width: 30px;
   height: 32px;
   min-height: 32px;
   margin: 0;
-}
-.preferences-dialog .preferences-icon-button:hover {
-  background: var(--hover);
-}
-.preferences-dialog .preferences-icon-button > .app-icon {
-  --icon: 18px;
 }
 .utility-preview {
   white-space: pre-wrap;
@@ -450,10 +506,6 @@
   --dialog-width: 520px;
 }
 /* File details: muted labels in a column as wide as the longest, each beside the first line of its value. */
-.details-dialog table {
-  width: 100%;
-  border-collapse: collapse;
-}
 .details-dialog th,
 .details-dialog td {
   padding: 14px 16px;
@@ -484,16 +536,14 @@
   margin: 8px 12px 12px;
   line-height: 18px;
 }
+/* Help: topics on the left, the chosen topic's points on the right; on a phone the topics sit above. */
 .help-dialog {
+  --dialog-width: 760px;
   position: fixed;
   inset: 0;
   margin: auto;
   height: fit-content;
   z-index: 100;
-}
-/* Help: topics on the left, the chosen topic's points on the right; on a phone the topics sit above. */
-.help-dialog {
-  --dialog-width: 760px;
 }
 .help-topics {
   display: grid;
@@ -513,14 +563,6 @@
   background: transparent;
   text-align: left;
 }
-.help-topic h3 {
-  margin: 16px 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.help-topic h3:first-child {
-  margin-top: 0;
-}
 .help-topic p {
   margin: 0;
 }
@@ -528,9 +570,6 @@
 .start-steps {
   display: grid;
   gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .start-steps li {
   display: flex;
@@ -548,8 +587,6 @@
 }
 .start-dialog h3 {
   margin: 24px 0 8px;
-  font-size: 15px;
-  font-weight: 600;
 }
 .start-files {
   display: grid;
@@ -603,10 +640,6 @@
 .dialog-drag-handle.dragging {
   cursor: grabbing;
 }
-.cheat-sheet {
-  border-collapse: collapse;
-  width: 100%;
-}
 .cheat-sheet th,
 .cheat-sheet td {
   text-align: left;
@@ -626,9 +659,7 @@
 }
 /* Version history: one row per version, actions on the same line. */
 .version-list {
-  list-style: none;
   margin: 12px 0 0;
-  padding: 0;
 }
 .version-row {
   display: flex;
@@ -831,38 +862,23 @@ body:has(.home-drawer[open]) {
 .home-drawer-item:hover .app-icon {
   color: var(--accent);
 }
-.home-drawer-item:hover,
-.home-option:hover {
-  background: var(--hover);
-}
 .home-drawer button:focus-visible {
   outline-offset: -3px;
 }
 .home-drawer .segmented button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
   padding: 0 8px;
-  border-radius: var(--radius);
   color: var(--muted);
   font-size: 14px;
 }
-.home-drawer .segmented button:hover {
-  background: transparent;
+.home-drawer .segmented button:is(:hover, [aria-pressed="true"]) {
   color: var(--ink);
 }
 .home-drawer .segmented button[aria-pressed="true"] {
-  background: var(--selected);
-  color: var(--ink);
   font-weight: 600;
   box-shadow: none;
 }
-.home-drawer .segmented .app-icon {
-  --icon: 16px;
-}
 .home-drawer-header .segmented {
+  --icon: 18px;
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-panel);
@@ -871,9 +887,6 @@ body:has(.home-drawer[open]) {
   width: 44px;
   min-height: 40px;
   padding: 0;
-}
-.home-drawer-header .segmented .app-icon {
-  --icon: 18px;
 }
 .home-option {
   display: flex;
@@ -896,39 +909,6 @@ label.home-option {
   min-width: 36px;
   min-height: 30px;
 }
-/* A switch for on/off Home options: coral when on, with a 3:1 edge when off. */
-.home-switch {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 40px;
-  height: 24px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--control-line);
-  cursor: pointer;
-  transition: background .15s;
-}
-.home-switch::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--shadow-small);
-  transition: translate .15s;
-}
-.home-switch:checked {
-  background: var(--accent);
-}
-.home-switch:checked::after {
-  translate: 16px 0;
-}
 .home-drawer-footer {
   display: flex;
   flex-wrap: wrap;
@@ -949,9 +929,6 @@ label.home-option {
 @keyframes home-drawer-enter {
   from {
     transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
   }
 }
 .home-welcome {
@@ -1012,8 +989,8 @@ label.home-option {
   max-width: 480px;
 }
 .home-welcome .document-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
 .home-welcome .document-actions button {
@@ -1076,9 +1053,15 @@ label.home-option {
 .folder-chip:hover {
   background: var(--surface);
 }
-.home-welcome .reassurance {
+.reassurance {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 22px 0 0;
-  font-size: 16px;
+  color: var(--muted);
+}
+.reassurance::before {
+  flex: none;
 }
 .home-content {
   padding: 52px var(--gutter) 72px;
@@ -1137,9 +1120,6 @@ label.home-option {
   grid-column: span 2;
 }
 .recent-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
   border-top: 1px solid var(--line);
 }
 .recent-row {
@@ -1183,11 +1163,8 @@ label.home-option {
   border: 0;
   border-radius: 0;
   background: none;
-  overflow: hidden;
   font-weight: 600;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .recent-open:hover,
 .favourite-open:hover {
@@ -1210,19 +1187,12 @@ label.home-option {
 }
 .recent-folder {
   display: flex;
+  --icon: 15px;
   align-items: center;
   gap: 6px;
   margin-top: 3px;
   color: var(--muted);
   font-size: 14px;
-}
-.recent-folder > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.recent-folder .app-icon {
-  --icon: 15px;
 }
 .recent-details {
   display: contents;
@@ -1238,21 +1208,12 @@ label.home-option {
   color: var(--muted);
 }
 .state-mark {
+  --icon: 14px;
   display: grid;
   place-items: center;
   flex: none;
   width: 14px;
   height: 14px;
-}
-.state-mark .app-icon {
-  --icon: 14px;
-}
-.recent-state[data-state="unsaved"] .state-mark::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 .recent-state[data-state="local"] .state-mark::before {
   content: "";
@@ -1269,6 +1230,7 @@ label.home-option {
 /* A file's ⋯ sits above the name button that stretches over its row or card. */
 .file-more {
   position: relative;
+  --icon: 18px;
   z-index: 1;
   width: 40px;
   height: 40px;
@@ -1279,36 +1241,6 @@ label.home-option {
 }
 .file-more:hover {
   color: var(--accent);
-}
-.file-more .app-icon {
-  --icon: 18px;
-}
-/* The ⋯ menu's Favourite switch, drawn like the menu drawer's and on while the file is a favourite. */
-.menu-switch {
-  position: relative;
-  flex: none;
-  width: 34px;
-  height: 20px;
-  margin-left: 12px;
-  border-radius: 999px;
-  background: var(--control-line);
-}
-.menu-switch::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--shadow-small);
-}
-[aria-checked="true"] > .menu-switch {
-  background: var(--accent);
-}
-[aria-checked="true"] > .menu-switch::after {
-  translate: 14px 0;
 }
 /* With a Recent files shown limit, the list ends by saying so and offers the rest. */
 .recent-more {
@@ -1457,13 +1389,11 @@ label.home-option {
     padding-top: 22px;
     padding-bottom: 36px;
   }
-  /* New file takes the full width; the two Open buttons share the row below. */
+  /* New file and the last button take a row each; the two Open buttons share the one between. */
   .home-welcome .document-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
-  .home-welcome .document-actions .primary {
+  .home-welcome .document-actions > :is(.primary, :last-child) {
     grid-column: 1 / -1;
   }
   .home-welcome .document-actions button {
@@ -1596,9 +1526,6 @@ label.home-option {
   flex: 1;
   min-width: 0;
 }
-#draft-status {
-  color: var(--muted);
-}
 .menus {
   display: flex;
   gap: 3px;
@@ -1653,9 +1580,6 @@ label.home-option {
   flex: 1;
   min-width: 0;
 }
-.formatting-row:not(:has([data-command]:not([hidden]), .toolbar-menu-toggle)) {
-  display: none;
-}
 .wenpad-controls {
   display: flex;
   align-items: center;
@@ -1684,20 +1608,13 @@ label.home-option {
 .toolbar-more,
 .toolbar-menu-toggle,
 .toolbar-zoom {
-  display: inline-flex;
+  --icon: 18px;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
   width: 32px;
-  min-width: 32px;
   height: 32px;
   padding: 6px;
-  margin: 0;
   border: 0;
-  border-radius: var(--radius);
   background: transparent;
-  font: inherit;
   font-size: 14px;
   line-height: 20px;
 }
@@ -1707,10 +1624,6 @@ label.home-option {
 .workspace-toolbar button[data-command=heading] {
   width: 48px;
   gap: 4px;
-}
-.workspace-toolbar button:hover:not(:disabled),
-.toolbar-popup button:hover:not(:disabled) {
-  background: var(--hover);
 }
 .workspace-toolbar button[aria-pressed=true],
 .workspace-toolbar button[aria-expanded=true]:not(.toolbar-menu-toggle) {
@@ -1733,6 +1646,7 @@ label.home-option {
 }
 .toolbar-zoom {
   width: 76px;
+  --icon: 14px;
   padding-inline: 8px;
   gap: 4px;
   font-variant-numeric: tabular-nums;
@@ -1740,9 +1654,6 @@ label.home-option {
 .toolbar-zoom > span {
   flex: 1;
   text-align: right;
-}
-.wenpad-controls .toolbar-zoom > .app-icon {
-  --icon: 14px;
 }
 .toolbar-menu-toggle {
   margin-left: auto;
@@ -1753,7 +1664,6 @@ label.home-option {
 .toolbar-popup {
   position: fixed;
   z-index: 130;
-  box-sizing: border-box;
   width: max-content;
   max-width: calc(100vw - 16px);
   overflow-y: auto;
@@ -1762,7 +1672,6 @@ label.home-option {
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--surface);
-  color: var(--ink);
   box-shadow: var(--shadow-popover);
   font-size: 14px;
 }
@@ -1774,7 +1683,6 @@ label.home-option {
   width: 100%;
   height: auto;
   min-height: 36px;
-  margin: 0;
   padding: 7px 16px;
   border: 0;
   border-radius: 0;
@@ -1792,13 +1700,10 @@ label.home-option {
   align-items: center;
   gap: 4px 0;
   padding: 6px;
-  border-radius: var(--radius-panel);
   background: var(--warm);
 }
 .workspace-toolbar .toolbar-overflow .toolbar-group {
-  display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
   max-width: 100%;
   padding: 0 6px;
   border: 0;
@@ -1911,37 +1816,23 @@ label.home-option {
   flex: 1;
   min-width: 0;
   text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.open-document-name[aria-current="true"] {
-  background: transparent;
-  color: var(--ink);
 }
 .open-document .open-document-more {
+  --icon: 18px;
   flex: none;
   padding: 5px;
   color: var(--muted);
 }
 .open-headings {
-  margin: 0 0 6px;
-  padding: 0;
-  list-style: none;
+  margin-bottom: 6px;
 }
 .open-document .open-headings button {
   display: block;
   width: 100%;
   padding: 6px 8px;
-  overflow: hidden;
   color: var(--ink);
   font-size: 13px;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.open-document .open-headings button:hover {
-  background: var(--hover);
 }
 .writing-column {
   flex: 1;
@@ -2023,23 +1914,14 @@ label.home-option {
   flex-shrink: 0;
   flex-wrap: wrap;
   gap: 12px;
+  padding: 12px;
   background: var(--surface);
 }
-.recovery-actions:has(button:not([hidden])) {
-  padding: 12px;
-}
-.recovery-actions #draft-status {
+#draft-status {
   flex: 1 1 280px;
-  order: 0;
-  width: auto;
-  max-width: none;
   margin: 0;
+  color: var(--muted);
   font-size: 14px;
-  line-height: 1.5;
-}
-/* A save report joins the status line instead of adding a line below the workspace. */
-#file-status:empty {
-  display: none;
 }
 /* Find floats as a card over the top centre of the text, under the view switch, without moving the text. */
 .find-bar {
@@ -2087,12 +1969,10 @@ label.home-option {
   --icon: 16px;
   color: var(--muted);
   transform: translateY(-50%);
-  pointer-events: none;
 }
 /* The Replace field lines up under the find field, past the chevron. */
 .find-replace input {
   flex: 1;
-  min-width: 0;
   margin-left: 36px;
 }
 .find-count {
@@ -2119,15 +1999,10 @@ label.home-option {
   font-size: 13px;
   line-height: 18px;
 }
-.find-message:empty {
-  display: none;
-}
 /* Find: one 32px control height; icon buttons are square and plain until hovered. */
 .find-card input,
 .find-card button {
-  box-sizing: border-box;
   height: 32px;
-  min-height: 32px;
 }
 .find-card input {
   padding-block: 4px;
@@ -2137,15 +2012,10 @@ label.home-option {
   font-size: 13px;
 }
 .find-card button:has(> .app-icon) {
-  display: grid;
-  place-items: center;
   width: 32px;
   padding: 0;
   border-color: transparent;
   background: transparent;
-}
-.find-card button:has(> .app-icon):hover:where(:not(:disabled)) {
-  background: var(--hover);
 }
 /* A dot on the options button while any option is on. */
 .find-card [data-action="options"].options-on {
@@ -2206,16 +2076,6 @@ label.home-option {
   text-align: center;
 }
 /* Keyboard shortcuts: a table per menu, keys at the right. */
-.shortcuts-dialog h3 {
-  margin: 16px 0 4px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-.shortcut-table {
-  width: 100%;
-  border-collapse: collapse;
-}
 .shortcut-table td {
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
@@ -2233,9 +2093,6 @@ label.home-option {
   min-width: 0;
   max-width: 100%;
   padding: 2px 7px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   border: 0;
   font-family: var(--font-primary);
   font-size: 18px;
@@ -2244,16 +2101,14 @@ label.home-option {
   text-align: left;
 }
 #favourite {
+  --icon: 18px;
   flex: 0 0 28px;
   padding: 2px 4px;
   border: 0;
-  line-height: 24px;
 }
 #details,
 #copy-path {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  --icon: 18px;
   flex: 0 0 28px;
   height: 28px;
   padding: 4px;
@@ -2271,34 +2126,17 @@ label.home-option {
   align-items: center;
   gap: 8px;
 }
-.workspace-header-actions > button {
-  padding: 5px 8px;
-  white-space: nowrap;
-}
 #version-history {
+  --icon: 24px;
   flex: 0 0 36px;
   width: 36px;
   height: 36px;
 }
-#version-history > .app-icon {
-  --icon: 24px;
-}
 .save-split {
   display: flex;
-  align-items: stretch;
-  white-space: nowrap;
-}
-.wenpad-controls button > .app-icon {
-  --icon: 18px;
 }
 .wenpad-controls button[data-command="heading"] > .app-icon[data-icon="chevron-down"] {
   --icon: 14px;
-}
-#favourite > .app-icon,
-#details > .app-icon,
-#copy-path > .app-icon,
-.open-document-more > .app-icon {
-  --icon: 18px;
 }
 #documents-toggle[aria-expanded="false"] > [data-icon^="layout-sidebar"],
 #repository-toggle[aria-expanded="false"] > [data-icon^="layout-sidebar"] {
@@ -2389,9 +2227,6 @@ label.home-option {
   border-radius: var(--radius-panel);
   background: var(--surface);
 }
-#access-bar[hidden] {
-  display: none;
-}
 #disk-change p {
   margin: 0;
   flex: 1 1 240px;
@@ -2417,11 +2252,6 @@ label.home-option {
   font-size: 13px;
   line-height: 18px;
 }
-.folder-name > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .folder-name .app-icon {
   --icon: 16px;
   color: var(--muted);
@@ -2441,32 +2271,17 @@ label.home-option {
 .folder-tree li > button.folder-row {
   padding-left: 28px;
 }
-.folder-tree,
-.folder-tree ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
 .folder-tree ul {
   margin-left: 11px;
   padding-left: 5px;
   border-left: 1px solid var(--line);
-}
-.folder-tree ul:empty {
-  display: none;
 }
 /* Image from folder: thumbnails under their folders' names. */
 .image-dialog {
   --dialog-width: 640px;
 }
 .image-groups h3 {
-  margin: 16px 0 8px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-.image-groups h3:first-child {
-  margin-top: 0;
+  margin-bottom: 8px;
 }
 .image-grid {
   display: grid;
@@ -2488,10 +2303,7 @@ label.home-option {
   object-fit: contain;
 }
 .image-choice span {
-  overflow: hidden;
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .folder-tree p {
   font-size: 13px;
@@ -2506,30 +2318,18 @@ summary.folder-row {
   min-height: 0;
   line-height: 18px;
   width: 100%;
-  min-width: 0;
   border: 0;
   border-radius: var(--radius);
   background: transparent;
-  color: var(--ink);
   padding: 5px 6px;
   font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
-.folder-row:hover:not(:disabled, [aria-current="true"]) {
-  border-color: transparent;
-  background: var(--hover);
-}
 .folder-row:focus-visible {
   outline-offset: -2px;
 }
-.folder-row > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .folder-row .app-icon {
-  flex: none;
   --icon: 16px;
   color: var(--muted);
 }
@@ -2542,7 +2342,6 @@ summary.folder-row {
 }
 .folder-row[aria-current="true"] {
   background: var(--warm);
-  color: var(--ink);
   font-weight: 600;
   box-shadow: inset 3px 0 var(--accent);
 }
@@ -2561,6 +2360,7 @@ summary.folder-row::-webkit-details-marker {
 }
 .folder-row-more {
   position: absolute;
+  --icon: 16px;
   top: 2px;
   right: 2px;
   display: flex;
@@ -2576,23 +2376,12 @@ summary.folder-row::-webkit-details-marker {
   color: var(--ink);
   background: var(--hover);
 }
-.folder-row-more .app-icon {
-  --icon: 16px;
-}
 details[open] > summary.folder-row > [data-icon="chevron-right"] {
   transform: rotate(90deg);
 }
 /* Unsaved changes: a dot after the file name (the row also gets an accessible description). */
 .open-document-name[data-unsaved] {
   padding-right: 24px;
-}
-.open-document-name[data-unsaved]::after,
-.folder-row[data-unsaved]::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 .open-document-name[data-unsaved]::after {
   position: absolute;
@@ -2903,9 +2692,6 @@ details[open] > summary.folder-row > [data-icon="chevron-right"] {
 #workspace.hide-line-numbers .md-mode .ProseMirror > div::before {
   content: none;
 }
-.front-matter {
-  margin-bottom: 16px;
-}
 [data-readable] table.front-matter table {
   margin: 0;
 }
@@ -2954,16 +2740,16 @@ details[open] > summary.folder-row > [data-icon="chevron-right"] {
   user-select: text;
   white-space: normal;
 }
-.wenpad-unsupported [align="center"] {
+[data-readable] [align="center"] {
   text-align: center;
 }
-.wenpad-unsupported [align="right"] {
+[data-readable] [align="right"] {
   text-align: right;
 }
-.wenpad-unsupported [align="left"] {
+[data-readable] [align="left"] {
   text-align: left;
 }
-.wenpad-unsupported [align="justify"] {
+[data-readable] [align="justify"] {
   text-align: justify;
 }
 .preview-alert {
@@ -3061,18 +2847,6 @@ details[open] > summary.folder-row > [data-icon="chevron-right"] {
 :is([data-readable], .favourite-preview) th:not([align]) {
   text-align: left;
 }
-[data-readable] th[align="left"],
-[data-readable] td[align="left"] {
-  text-align: left;
-}
-[data-readable] th[align="center"],
-[data-readable] td[align="center"] {
-  text-align: center;
-}
-[data-readable] th[align="right"],
-[data-readable] td[align="right"] {
-  text-align: right;
-}
 /* Stripes sit between the page and the header shade; the dark surround (--bg) would read as a hole in the page. */
 :is([data-readable], .favourite-preview) tr:nth-child(even) {
   background: color-mix(in srgb, var(--code) 50%, var(--surface));
@@ -3115,9 +2889,6 @@ details[open] > summary.folder-row > [data-icon="chevron-right"] {
 .source-link {
   cursor: pointer;
 }
-.source-link:focus {
-  outline: 2px solid var(--accent);
-}
 .source-link-target {
   display: inline-block;
   cursor: pointer;
@@ -3128,9 +2899,6 @@ details[open] > summary.folder-row > [data-icon="chevron-right"] {
 .source-link-target > .app-icon {
   --icon: 1em;
   vertical-align: -.1em;
-}
-.source-link-target:focus {
-  outline: 2px solid var(--accent);
 }
 /* Preview task items: read-only checkboxes in place of the bullet. The [x]/[ ] text stays for Copy and Find. */
 .document-markdown li:has(> [role=checkbox]:first-child, > p:first-child > [role=checkbox]:first-child) {

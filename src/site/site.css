@@ -63,6 +63,7 @@
 /* Centred on the screen's height; on phones, in the space above the faded file. */
 .doorway-copy {
   position: absolute;
+  z-index: 1;
   left: var(--edge);
   top: 50%;
   translate: 0 -50%;
@@ -80,6 +81,65 @@
   font-weight: 700;
   font-size: calc(30 * var(--u));
   line-height: 1.3;
+}
+.doorway-install {
+  display: inline-flex;
+  align-items: center;
+  margin-top: calc(40 * var(--u));
+  padding: calc(14 * var(--u)) calc(26 * var(--u));
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--action-ink);
+  font: 600 max(16px, calc(20 * var(--u))) var(--font-secondary);
+  text-decoration: none;
+}
+.doorway-install:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+.doorway-snippet {
+  position: absolute;
+  left: calc(var(--edge) + 520 * var(--u));
+  right: calc(-140 * var(--u));
+  top: calc(110 * var(--u));
+  border: 1px solid var(--line);
+  border-radius: calc(14 * var(--u));
+  background: var(--surface);
+  box-shadow: var(--shadow-window);
+  opacity: 0.16;
+  pointer-events: none;
+}
+.doorway-snippet-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  height: calc(56 * var(--u));
+  padding: 0 calc(18 * var(--u));
+  border-bottom: 1px solid var(--line);
+  font: 600 calc(18 * var(--u)) var(--font-secondary);
+}
+.doorway-snippet-tile {
+  display: grid;
+  place-items: center;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  border-radius: calc(6 * var(--u));
+  background: var(--accent);
+  color: var(--action-ink);
+  font-size: calc(10 * var(--u));
+}
+.doorway-snippet pre {
+  margin: 0;
+  padding: calc(18 * var(--u)) 0;
+  font: calc(20 * var(--u))/1.7 "Courier Prime", "Courier New", monospace;
+  white-space: pre;
+  overflow: hidden;
+}
+.doorway-snippet .n {
+  display: inline-block;
+  width: 3ch;
+  margin-right: 2ch;
+  color: var(--muted);
+  text-align: right;
 }
 .doorway-links {
   position: absolute;
@@ -359,6 +419,11 @@
     margin-top: calc(30 * var(--u));
     font-size: calc(34 * var(--u));
   }
+  .doorway-snippet {
+    left: calc(64 * var(--u));
+    top: calc(560 * var(--u));
+    width: calc(820 * var(--u));
+  }
   .doorway-links {
     display: none;
   }
@@ -383,6 +448,11 @@
   .doorway .tagline {
     margin-top: calc(22 * var(--u));
     font-size: calc(22 * var(--u));
+  }
+  .doorway-snippet {
+    left: calc(20 * var(--u));
+    top: calc(480 * var(--u));
+    width: calc(560 * var(--u));
   }
   .doorway-links {
     display: none;
@@ -650,7 +720,6 @@
     font-size: 18px;
   }
   .install-cards {
-    grid-template-columns: minmax(0, 1fr);
     padding: 40px var(--gutter);
   }
 }
@@ -672,81 +741,5 @@
   }
   .ring:hover .app-icon {
     translate: none;
-  }
-}
-.doorway-snippet {
-  position: absolute;
-  left: calc(var(--edge) + 520 * var(--u));
-  right: calc(-140 * var(--u));
-  top: calc(110 * var(--u));
-  border: 1px solid var(--line);
-  border-radius: calc(14 * var(--u));
-  background: var(--surface);
-  box-shadow: var(--shadow-window);
-  opacity: 0.16;
-  pointer-events: none;
-}
-.doorway-snippet-bar {
-  display: flex;
-  align-items: center;
-  gap: calc(12 * var(--u));
-  height: calc(56 * var(--u));
-  padding: 0 calc(18 * var(--u));
-  border-bottom: 1px solid var(--line);
-  font: 600 calc(18 * var(--u)) var(--font-secondary);
-}
-.doorway-snippet-tile {
-  display: grid;
-  place-items: center;
-  width: calc(34 * var(--u));
-  height: calc(34 * var(--u));
-  border-radius: calc(6 * var(--u));
-  background: var(--accent);
-  color: var(--action-ink);
-  font-size: calc(10 * var(--u));
-}
-.doorway-snippet pre {
-  margin: 0;
-  padding: calc(18 * var(--u)) 0;
-  font: calc(20 * var(--u))/1.7 "Courier Prime", "Courier New", monospace;
-  white-space: pre;
-  overflow: hidden;
-}
-.doorway-snippet .n {
-  display: inline-block;
-  width: 3ch;
-  margin-right: 2ch;
-  color: var(--muted);
-  text-align: right;
-}
-.doorway-copy {
-  z-index: 1;
-}
-.doorway-install {
-  display: inline-flex;
-  align-items: center;
-  margin-top: calc(40 * var(--u));
-  padding: calc(14 * var(--u)) calc(26 * var(--u));
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--action-ink);
-  font: 600 max(16px, calc(20 * var(--u))) var(--font-secondary);
-  text-decoration: none;
-}
-.doorway-install:hover {
-  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
-}
-@media (orientation: portrait) and (min-width: 600px) and (min-aspect-ratio: 3 / 5) {
-  .doorway-snippet {
-    left: calc(64 * var(--u));
-    top: calc(560 * var(--u));
-    width: calc(820 * var(--u));
-  }
-}
-@media (orientation: portrait) and (max-width: 599px), (max-aspect-ratio: 3 / 5) {
-  .doorway-snippet {
-    left: calc(20 * var(--u));
-    top: calc(480 * var(--u));
-    width: calc(560 * var(--u));
   }
 }

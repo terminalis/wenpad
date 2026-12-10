@@ -126,8 +126,7 @@ a {
 }
 button,
 input,
-select,
-textarea {
+select {
   font: inherit;
 }
 button,
@@ -151,7 +150,8 @@ input:disabled {
   opacity: 0.52;
   cursor: default;
 }
-input {
+input,
+select {
   min-width: 0;
   padding: 8px 10px;
   background: var(--surface);
@@ -160,12 +160,10 @@ input {
   border-radius: var(--radius);
 }
 input:not([type=checkbox]):not([type=radio]),
-select,
-textarea {
+select {
   border-color: var(--control-line);
 }
-button[aria-pressed="true"],
-button[aria-current="true"] {
+button[aria-pressed="true"] {
   background: var(--warm);
   color: var(--accent);
 }
@@ -196,8 +194,7 @@ summary:focus-visible,
 }
 /* Fields already have an edge: the focus ring sits directly on it rather than 3px outside. */
 input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+select:focus-visible {
   outline-offset: 0;
 }
 /* WebKit repaints an opaque selection colour, so this one is just short of opaque. */
