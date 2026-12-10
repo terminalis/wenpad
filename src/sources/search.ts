@@ -1,4 +1,5 @@
 import { basename } from './paths';
+import type { FolderSource } from './folder';
 import type { FileSource, TreeEntry } from './types';
 const skipped = new Set(['.git', 'node_modules']);
 /** Every entry under `directory`, breadth first. `hide` leaves out .git and node_modules folders. */
@@ -24,11 +25,18 @@ export async function findFiles(source: FileSource, query: string, limit = 20_00
   }
   return { paths, limited: false };
 }
-/** How many files a folder holds, hidden ones included. */
+/** How many files a folder holds, hidden ones included. The desktop app does not list `.git`, so its files are not counted. */
 export async function countFiles(source: FileSource, directory: string) {
   let count = 0;
   for await (const entry of walk(source, directory, false)) if (entry.kind === 'file') count++;
   return count;
+}
+/** Whether `directory` or any folder below it holds a git repository. */
+export async function holdsRepository(source: FolderSource, directory: string) {
+  if (await source.hasHistory(directory)) return true;
+  for await (const entry of walk(source, directory, false))
+    if (entry.kind === 'directory' && (await source.hasHistory(entry.path))) return true;
+  return false;
 }
 /** Every folder in a source, the root ('') first, breadth first, skipping .git and node_modules. */
 export async function findFolders(source: FileSource) {
