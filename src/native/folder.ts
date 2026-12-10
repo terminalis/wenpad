@@ -5,7 +5,7 @@ import { reshow } from '../app';
 import type { FolderSource } from '../sources/folder';
 import { basename } from '../sources/paths';
 import type { TreeEntry } from '../sources/types';
-import { button, checkbox, el, fileDialog, notice } from '../ui/dom';
+import { button, checkbox, choose, el, notice } from '../ui/dom';
 import { icon, type IconName } from '../ui/icons';
 import type { DesktopDirectoryHandle } from './files';
 import { git } from './git';
@@ -25,22 +25,17 @@ export function repositoryButton(label: string, name: IconName, action: () => vo
 
 /** The names of the entries to commit, all ticked to begin with; null when the writer cancels. */
 function chooseEntries(entries: TreeEntry[]) {
-  return new Promise<string[] | null>(resolve => {
-    let chosen: string[] | null = null;
-    fileDialog('Start a repository', (body, close, footer) => {
-      body.append(el('p', { textContent: "These go into the repository's first commit. Untick anything to leave out; "
-        + 'WenPad lists it in .gitignore.' }));
-      const boxes = entries.map(entry => {
-        const name = basename(entry.path);
-        return [name, checkbox(entry.kind === 'directory' ? `${name}/` : name, true, 'dialog-option')] as const;
-      });
-      body.append(el('div', { className: 'start-entries' }, ...boxes.map(([, box]) => box.parentElement!)));
-      footer.append(button('Start a repository', () => {
-        chosen = boxes.filter(([, box]) => box.checked).map(([name]) => name);
-        close();
-      }, 'primary'));
-    }, { closeLabel: 'Cancel', className: 'start-dialog', onClose: () => resolve(chosen) });
-  });
+  return choose<string[] | null>('Start a repository', (body, done, footer) => {
+    body.append(el('p', { textContent: "These go into the repository's first commit. Untick anything to leave out; "
+      + 'WenPad lists it in .gitignore.' }));
+    const boxes = entries.map(entry => {
+      const name = basename(entry.path);
+      return [name, checkbox(entry.kind === 'directory' ? `${name}/` : name, true, 'dialog-option')] as const;
+    });
+    body.append(el('div', { className: 'start-entries' }, ...boxes.map(([, box]) => box.parentElement!)));
+    footer.append(button('Start a repository',
+      () => done(boxes.filter(([, box]) => box.checked).map(([name]) => name)), 'primary'));
+  }, null, { closeLabel: 'Cancel', className: 'start-dialog' });
 }
 
 /** Starts the repository: at once in an empty folder, otherwise with the entries the writer keeps as its first commit;

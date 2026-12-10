@@ -17,7 +17,7 @@ export interface Cloned { folder: string; filtered: string[] }
 export interface RemoteState { remotes: boolean; url: string | null; github: boolean; unsent: string[] }
 export type Stop = 'detached' | 'busy' | 'signs' | 'filter' | 'changed' | 'identity';
 export type Fetched =
-  | { kind: 'upToDate'; fetched: string; ahead: number }
+  | { kind: 'upToDate'; fetched: string }
   | { kind: 'fastForward'; fetched: string; incoming: string[] }
   | { kind: 'merge'; fetched: string; incoming: string[]; conflicts: string[] }
   | { kind: 'publish' }

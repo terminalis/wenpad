@@ -2,8 +2,8 @@
 import type { OpenDocument } from '../documents/open-document';
 import { whenLabel } from '../documents/labels';
 import { decodeSource } from '../editor/source-projection';
-import { button, el, fileDialog, listRow, notice } from '../ui/dom';
-import type { Use } from '../ui/version-history';
+import { button, el, fileDialog, notice } from '../ui/dom';
+import { versionRow, type Use } from '../ui/version-history';
 import { git } from './git';
 import { placeOfDocument } from './repositories';
 
@@ -25,12 +25,7 @@ export async function openHistory(doc: OpenDocument, use: Use): Promise<boolean>
         const when = whenLabel(entry.time * 1000);
         const load = (then: (source: string) => void) => () =>
           void git.show(place.root, entry.id, place.path).then(bytes => { close(); then(decodeSource(bytes)); }, notice);
-        list.append(listRow(
-          el('span', { className: 'version-label' }, el('strong', { textContent: entry.message }),
-            el('small', { textContent: `${entry.author}, ${when}` })),
-          el('span', { className: 'version-actions' },
-            button('Compare', load(source => use.compare(source, `${entry.message} (${when})`))),
-            button('Restore', load(use.restore)))));
+        list.append(versionRow(entry.message, `${entry.author}, ${when}`, load, use, `${entry.message} (${when})`));
       }
       if (!shown) list.textContent = 'No commits yet.';
       if (entries.length === page) list.after(older);

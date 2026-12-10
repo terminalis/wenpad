@@ -2,6 +2,7 @@
 import { fileTypeForName } from '../documents/file-types';
 import { lineDiff } from '../editor/diff';
 import { headingAnchors } from '../editor/heading-anchors';
+import { stored } from './stored';
 
 /** A file in a commit: its text before (null when it is new) and after. */
 export interface Change { path: string; before: string | null; after: string }
@@ -40,14 +41,14 @@ export function changedSections(before: string, after: string): string[] {
   return [...names];
 }
 
-const list = (names: string[]) =>
-  names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+/** Names as "a, b and c". */
+export const list = new Intl.ListFormat('en-GB');
 
 function part({ path, before, after }: Change) {
   // A file WenPad created starts out empty.
   if (!before) return `add ${path}`;
   const sections = fileTypeForName(path) === 'markdown' ? changedSections(before, after) : [];
-  return sections.length && sections.length <= 3 ? `edit ${list(sections)} in ${path}` : `edit ${path}`;
+  return sections.length && sections.length <= 3 ? `edit ${list.format(sections)} in ${path}` : `edit ${path}`;
 }
 
 /** For example "Edit Introduction and Usage in README.md; add notes/ideas.md". */
@@ -56,15 +57,11 @@ export function commitMessage(changes: Change[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const templateKey = 'wenpad-commit-template';
+const templateStore = stored('wenpad-commit-template');
 /** The writer's template for commit messages, kept on this computer: `{changes}` is WenPad's description of what
  * changed, `{files}` the files and `{date}` today's date. */
-export function commitTemplate(): string {
-  try { return localStorage.getItem(templateKey) ?? '{changes}'; } catch { return '{changes}'; }
-}
-export function setCommitTemplate(template: string) {
-  try { localStorage.setItem(templateKey, template); } catch {}
-}
+export const commitTemplate = () => templateStore.get() ?? '{changes}';
+export const setCommitTemplate = templateStore.set;
 /** A commit message from `template`; an empty template gives WenPad's own description. */
 export function fillTemplate(template: string, changes: Change[], date = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');

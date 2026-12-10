@@ -10,6 +10,14 @@ export function versionHistoryButton(enabled: boolean, open: () => void) {
   return b;
 }
 export type Use = { compare(source: string, label: string): void; restore(source: string): void };
+/** One row of a history: its title and detail, with Compare and Restore; `load` makes a click handler that fetches the version, closes the dialog and hands the source on. */
+export function versionRow(title: string, detail: string, load: (then: (source: string) => void) => () => void,
+  use: Use, label: string) {
+  return listRow(
+    el('span', { className: 'version-label' }, el('strong', { textContent: title }), el('small', { textContent: detail })),
+    el('span', { className: 'version-actions' },
+      button('Compare', load(source => use.compare(source, label))), button('Restore', load(use.restore))));
+}
 export function openVersionHistory(key: string, use: Use) {
   fileDialog('Version history', (body, close, footer) => {
     const note = el('p', { textContent: 'Versions of saves made in WenPad in this app.' });
@@ -32,11 +40,7 @@ export function openVersionHistory(key: string, use: Use) {
         const label = `${v.kind === 'opened' ? 'Opened' : 'Saved'} ${whenLabel(v.savedAt)}`;
         const load = (then: (source: string) => void) => () =>
           void versionSource(v.id).then(source => { close(); then(source); }, notice);
-        const compare = button('Compare', load(source => use.compare(source, label)));
-        list.append(listRow(
-          el('span', { className: 'version-label' }, el('strong', { textContent: label }),
-            el('small', { textContent: sizeLabel(v.size) })),
-          el('span', { className: 'version-actions' }, compare, button('Restore', load(use.restore)))));
+        list.append(versionRow(label, sizeLabel(v.size), load, use, label));
       }
     }, notice);
   }, { info: true });

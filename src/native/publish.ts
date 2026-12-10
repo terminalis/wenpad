@@ -1,7 +1,7 @@
 // Publish to GitHub: a repository with no remote gets one under the signed-in account, as GitHub Desktop's Publish
 // repository does. It is named after the folder and private unless the writer clears the box.
 import { reshow } from '../app';
-import { button, checkbox, el, fileDialog, notice, textField } from '../ui/dom';
+import { button, checkbox, el, fileDialog, notice, onEnter, textField } from '../ui/dom';
 import { github } from './github';
 import type { Repo } from './repositories';
 import { failureText, signedIn } from './sign-in';
@@ -35,6 +35,6 @@ export function publishDialog(repo: Repo) {
         go.disabled = false;
       }
     };
-    name.onkeydown = event => { if (event.key === 'Enter' && !go.disabled) { event.preventDefault(); void publish(); } };
+    onEnter(name, () => { if (!go.disabled) void publish(); });
   }, { closeLabel: 'Cancel', className: 'publish-dialog' });
 }

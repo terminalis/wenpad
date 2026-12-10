@@ -11,20 +11,19 @@ import { incomingDialog } from './conflicts';
 import { repositoryButton, repositorySection } from './folder';
 import { git } from './git';
 import { github, isFailure, type Choice, type Fetched, type Stop, type Synced } from './github';
+import { list } from './messages';
 import { publishDialog } from './publish';
 import { placeOfDocument, repoOfDocument, repoOfFolder, type Repo } from './repositories';
 import { committed, fallbackAuthor, saveAll, storedAuthor } from './save';
 import { failureText, signIn, signedIn } from './sign-in';
 
-const list = (paths: string[]) =>
-  paths.length === 1 ? paths[0] : `${paths.slice(0, -1).join(', ')} and ${paths.at(-1)}`;
 const stops: Record<Stop, (repo: Repo, paths: string[]) => string> = {
   detached: repo => `${repo.name} isn't on a branch.`,
   busy: repo => `another tool left a merge, rebase or cherry-pick part-way in ${repo.name}; finish it there.`,
   signs: repo => `${repo.name} signs its commits, which WenPad can't do, so merge GitHub's changes with git.`,
   filter: (_, paths) =>
-    `GitHub's changes include ${list(paths)}, which git converts with a filter WenPad can't run, so sync with git.`,
-  changed: (_, paths) => `${list(paths)} changed outside WenPad and ${paths.length === 1 ? "isn't" : "aren't"} `
+    `GitHub's changes include ${list.format(paths)}, which git converts with a filter WenPad can't run, so sync with git.`,
+  changed: (_, paths) => `${list.format(paths)} changed outside WenPad and ${paths.length === 1 ? "isn't" : "aren't"} `
     + `committed; commit or undo ${paths.length === 1 ? 'that change' : 'those changes'} with git.`,
   identity: repo => `git has no name and email for the merge commit in ${repo.name}.`,
 };
