@@ -15,15 +15,18 @@
   color-scheme: light;
   --radius: 5px;
   --radius-panel: 8px;
+  --shadow-small: 0 1px 2px #0003;
   --shadow-popover: 0 2px 6px #0003, 0 8px 20px #0002;
   --shadow-dialog: 0 8px 32px #0003;
+  --shadow-window: 0 24px 70px #00000024;
   --scrim: #0005;
   --icon: 20px;
   --gutter: max(48px, calc((100% - 1120px) / 2));
 }
-/* The light palette, also pinned on favourite thumbnails, which stay light in dark appearance. */
+/* The light palette, also pinned on favourite thumbnails and printed files, which stay light in dark appearance. */
 :root,
-.favourite-thumbnail {
+.favourite-thumbnail,
+#print-file {
   --bg: #f4efe6;
   --surface: #fbf8f2;
   --ink: #1f2a44;
@@ -33,21 +36,28 @@
   --action-ink: #fbf8f2;
   --warm: #e9e2d5;
   --line: #d9d1c3;
-  /* Text-field edges: at least 3:1 against page, surface and warm band (WCAG 1.4.11), with margin (U17). */
+  /* Text-field edges: at least 3:1 against page, surface and warm band (WCAG 1.4.11), with margin. */
   --control-line: #6c7489;
   --code: #f2f0ec;
   --hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  --raised: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --selected: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  --added: color-mix(in srgb, #28aa50 13%, transparent);
+  --removed: color-mix(in srgb, var(--danger) 18%, transparent);
+  --found: #f4d47c;
+  --found-current: #db963e;
+  --found-ink: #211d17;
   --syntax-comment: #716b5f;
   --syntax-string: #a25470;
-  --syntax-url: #327fbe;
+  --syntax-url: #2b70a8;
   --syntax-keyword: #8b4daf;
-  --syntax-number: #a3671f;
+  --syntax-number: #935b1a;
 }
 /* Paper is always light: the dark palette is for screens. */
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
-    /* 30 September 2026: darker surround and lighter page so the page separates (1.26:1, was 1.10:1). */
+    /* Darker surround and lighter page so the page separates (1.29:1). */
     --bg: #0f1420;
     --surface: #1f2a44;
     --ink: #f4efe6;
@@ -134,7 +144,7 @@ button,
 button:hover:where(:not(:disabled)),
 .action:hover {
   border-color: var(--accent);
-  background: var(--warm);
+  background: var(--raised);
 }
 button:disabled,
 input:disabled {
@@ -190,8 +200,9 @@ select:focus-visible,
 textarea:focus-visible {
   outline-offset: 0;
 }
+/* WebKit repaints an opaque selection colour, so this one is just short of opaque. */
 ::selection {
-  background: var(--warm);
+  background: color-mix(in srgb, var(--selected) 99%, transparent);
   color: var(--ink);
 }
 /* !important: a component's own display rule must never reveal a hidden element. */

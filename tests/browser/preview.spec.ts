@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import {
   editor,
   findField,
@@ -213,16 +213,31 @@ test('Preview draws Mermaid diagrams and keeps invalid diagrams as source', asyn
   await expect(page.locator('body > [id^="dwenpad-diagram"]')).toHaveCount(0);
 });
 
-test('Preview redraws diagrams when the system appearance changes', async ({ page }) => {
+const nodeFill = (figure: Locator) =>
+  figure.locator('.node rect').first().evaluate((el) => getComputedStyle(el).fill);
+
+test('Preview draws diagrams in the palette, and redraws them when the system appearance changes', async ({
+  page,
+}) => {
   await openText(page, '```mermaid\ngraph LR\n  A --> B\n```\n', 'diagrams.md');
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  const style = readable(page).locator('.preview-diagram svg style').first();
-  await expect(style).toContainText(/#ECECFF/i);
+  const figure = readable(page).locator('.preview-diagram');
+  await expect(figure.locator('svg')).toBeVisible();
+  expect(await nodeFill(figure)).toBe('rgb(242, 240, 236)'); // --code in light appearance
   await readable(page).evaluate((element) => {
     element.dataset.kept = '1';
   });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(style).toContainText(/#1f2020/i);
+  await expect.poll(() => nodeFill(figure)).toBe('rgb(42, 52, 76)'); // --code in dark appearance
   await expect(readable(page)).toHaveAttribute('data-kept', '1');
+});
+
+test('a diagram printed from dark appearance uses the light palette', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openText(page, '```mermaid\ngraph LR\n  A --> B\n```\n', 'diagrams.md');
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  const figure = page.locator('#print-file .preview-diagram');
+  await expect(figure.locator('svg')).toBeAttached();
+  expect(await nodeFill(figure)).toBe('rgb(242, 240, 236)'); // --code in light appearance
 });
