@@ -194,7 +194,6 @@ export class CodeBlockNode extends BlockNode {
   fenceLength = 0;
   fenceOffset = -1;
   info: string | null = null;
-  infoPadding = 0;
 }
 
 export class TableNode extends BlockNode {
@@ -214,12 +213,7 @@ export class HtmlBlockNode extends BlockNode {
 export class LinkNode extends Node {
   destination: string | null = null;
   title: string | null = null;
-  extendedAutolink = false;
   declare lastChild: Node;
-}
-
-export class CodeNode extends Node {
-  tickCount = 0;
 }
 
 export type MdNode = Node;
@@ -245,7 +239,6 @@ const nodeClasses: Partial<Record<MdNodeType, typeof Node>> = {
   tableRow: BlockNode,
   tableBody: BlockNode,
   tableHead: BlockNode,
-  code: CodeNode,
   refDef: BlockNode,
 };
 
@@ -254,13 +247,21 @@ export function createNode(type: 'list' | 'item', sourcepos?: Sourcepos): ListNo
 export function createNode(type: 'codeBlock', sourcepos?: Sourcepos): CodeBlockNode;
 export function createNode(type: 'htmlBlock', sourcepos?: Sourcepos): HtmlBlockNode;
 export function createNode(type: 'link' | 'image', sourcepos?: Sourcepos): LinkNode;
-export function createNode(type: 'code', sourcepos?: Sourcepos): CodeNode;
 export function createNode(type: 'table', sourcepos?: Sourcepos): TableNode;
 export function createNode(type: 'tableCell', sourcepos?: Sourcepos): TableCellNode;
 export function createNode(type: BlockNodeType, sourcepos?: Sourcepos): BlockNode;
 export function createNode(type: MdNodeType, sourcepos?: Sourcepos): Node;
 export function createNode(type: MdNodeType, sourcepos?: Sourcepos) {
   return new (nodeClasses[type] ?? Node)(type, sourcepos);
+}
+
+/** Moves first and the siblings after it, up to but not including end, into another node. */
+export function moveBetween(first: Node | null, end: Node | null, into: Node) {
+  while (first && first !== end) {
+    const { next } = first;
+    into.appendChild(first);
+    first = next;
+  }
 }
 
 export function isCodeBlock(node: Node): node is CodeBlockNode {

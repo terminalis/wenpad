@@ -216,7 +216,6 @@ describe('GFM Examples', () => {
     expect(link).toMatchObject({
       type: 'link',
       destination: 'http://www.commonmark.org',
-      extendedAutolink: true,
       sourcepos: pos(1, 1, 1, 18),
     });
 
@@ -239,7 +238,6 @@ describe('GFM Examples', () => {
     expect(text1.literal).toBe('Visit ');
     expect(link).toMatchObject({
       type: 'link',
-      extendedAutolink: true,
       destination: 'http://www.commonmark.org/help',
       sourcepos: pos(1, 7, 1, 29),
     });

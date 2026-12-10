@@ -1,5 +1,5 @@
 import { Parser } from '@/parser/commonmark/blocks';
-import { Node, CodeNode } from '@/parser/commonmark/node';
+import { Node } from '@/parser/commonmark/node';
 import { findNodeAtPosition } from '@/parser';
 
 const reader = new Parser();
@@ -150,13 +150,12 @@ describe('paragraph', () => {
   it('text and codespan', () => {
     const root = reader.parse('Hello ``World``');
     const text = root.firstChild!.firstChild!;
-    const code = text.next as CodeNode;
+    const code = text.next!;
 
     expect(text.sourcepos).toEqual([
       [1, 1],
       [1, 6],
     ]);
-    expect(code.tickCount).toBe(2);
     expect(code.sourcepos).toEqual([
       [1, 7],
       [1, 15],

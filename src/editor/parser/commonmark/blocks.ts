@@ -1,5 +1,5 @@
 import {
-  Node, BlockNode, BlockNodeType, isCodeBlock, isHtmlBlock, createNode, TableCellNode,
+  BlockNode, BlockNodeType, isCodeBlock, isHtmlBlock, createNode, TableCellNode,
 } from './node';
 import { InlineParser, C_NEWLINE } from './inlines';
 import { blockHandlers, Process } from './blockHandlers';
@@ -31,51 +31,28 @@ export interface ParserOptions {
 /** Reference definitions by normalized label: the first definition of a label wins. */
 export type RefMap = Record<string, { destination: string; title: string }>;
 
-const defaultOptions = {
-  extendedAutolinks: false,
-};
-
 export class Parser {
-  public doc: BlockNode;
-  public tip: BlockNode;
-  public oldtip: BlockNode;
-  public currentLine: string;
-  public lineNumber: number;
-  public offset: number;
-  public column: number;
-  public nextNonspace: number;
-  public nextNonspaceColumn: number;
-  public indent: number;
-  public indented: boolean;
-  public blank: boolean;
-  private partiallyConsumedTab: boolean;
-  private allClosed: boolean;
-  private lastMatchedContainer: Node;
-  public refMap: RefMap;
-  public lastLineLength: number;
+  public doc = document();
+  public tip = this.doc;
+  public oldtip = this.doc;
+  public currentLine = '';
+  public lineNumber = 0;
+  public offset = 0;
+  public column = 0;
+  public nextNonspace = 0;
+  public nextNonspaceColumn = 0;
+  public indent = 0;
+  public indented = false;
+  public blank = false;
+  private partiallyConsumedTab = false;
+  private allClosed = true;
+  private lastMatchedContainer = this.doc;
+  public refMap: RefMap = {};
+  public lastLineLength = 0;
   public inlineParser: InlineParser;
-  public options: ParserOptions;
 
-  constructor(options?: Partial<ParserOptions>) {
-    this.options = { ...defaultOptions, ...options };
-    this.doc = document();
-    this.tip = this.doc;
-    this.oldtip = this.doc;
-    this.lineNumber = 0;
-    this.offset = 0;
-    this.column = 0;
-    this.nextNonspace = 0;
-    this.nextNonspaceColumn = 0;
-    this.indent = 0;
-    this.currentLine = '';
-    this.indented = false;
-    this.blank = false;
-    this.partiallyConsumedTab = false;
-    this.allClosed = true;
-    this.lastMatchedContainer = this.doc;
-    this.refMap = {};
-    this.lastLineLength = 0;
-    this.inlineParser = new InlineParser(this.options);
+  constructor({ extendedAutolinks = false }: Partial<ParserOptions> = {}) {
+    this.inlineParser = new InlineParser({ extendedAutolinks });
   }
 
   advanceOffset(count: number, columns = false) {
@@ -205,7 +182,6 @@ export class Parser {
     let event;
     const walker = block.walker();
     this.inlineParser.refMap = this.refMap;
-    this.inlineParser.options = this.options;
 
     while ((event = walker.next())) {
       const { node, entering } = event;
@@ -376,13 +352,9 @@ export class Parser {
     this.tip = this.doc;
     this.lineNumber = 0;
     this.lastLineLength = 0;
-    this.offset = 0;
-    this.column = 0;
-    this.lastMatchedContainer = this.doc;
-    this.currentLine = '';
+    this.refMap = {};
     const lines = input.split(reLineEnding);
     let len = lines.length;
-    this.refMap = {};
     if (input.charCodeAt(input.length - 1) === C_NEWLINE) {
       // ignore last blank line created by final newline
       len -= 1;

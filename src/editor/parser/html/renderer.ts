@@ -1,204 +1,133 @@
-import { MdNodeType, Node } from '../commonmark/node';
+import type {
+  Node, HeadingNode, CodeBlockNode, ListNode, LinkNode, TableNode, TableCellNode,
+} from '../commonmark/node';
 import { escapeXml } from '../commonmark/common';
-import { convertors } from './convertors';
-
-export type HTMLConvertor = (node: Node, context: Context) => HTMLToken | HTMLToken[] | null;
-
-export type HTMLConvertorMap = Partial<Record<MdNodeType, HTMLConvertor>>;
 
 interface RendererOptions {
   // Raw HTML written for a soft line break
   softbreak: string;
 }
 
-interface Context {
-  entering: boolean;
-  options: RendererOptions;
-  getChildrenText: (node: Node) => string;
-  skipChildren: () => void;
-}
+/** A read-only checkbox that reads as [x] or [ ] wherever scripts and form controls are stripped. */
+const checkbox = (checked: boolean) =>
+  `<span role="checkbox" aria-checked="${checked}" aria-readonly="true" aria-label="${checked ? 'Completed' : 'Not completed'}">` +
+  `${checked ? '[x]' : '[ ]'}</span> `;
 
-interface TagToken {
-  tagName: string;
-  outerNewLine?: boolean;
-  innerNewLine?: boolean;
-}
-
-interface OpenTagToken extends TagToken {
-  type: 'openTag';
-  classNames?: string[];
-  attributes?: Record<string, any>;
-  selfClose?: boolean;
-}
-
-interface CloseTagToken extends TagToken {
-  type: 'closeTag';
-}
-
-interface TextToken {
-  type: 'text';
-  content: string;
-}
-
-interface RawHTMLToken {
-  type: 'html';
-  content: string;
-  outerNewLine?: boolean;
-}
-
-export type HTMLToken = OpenTagToken | CloseTagToken | TextToken | RawHTMLToken;
-
-const defaultOptions: RendererOptions = { softbreak: '\n' };
+const titleAttribute = ({ title }: LinkNode) => (title ? ` title="${escapeXml(title)}"` : '');
 
 function getChildrenText(node: Node) {
-  const buffer: string[] = [];
+  let result = '';
   const walker = node.walker();
-  let event: ReturnType<typeof walker.next> = null;
-
-  while ((event = walker.next())) {
-    const { node } = event;
-    if (node.type === 'text' || node.type === 'code') {
-      buffer.push(node.literal!);
-    } else if (node.type === 'softbreak' || node.type === 'linebreak') {
-      buffer.push(' ');
-    }
+  for (let event; (event = walker.next()); ) {
+    const { type, literal } = event.node;
+    if (type === 'text' || type === 'code') result += literal;
+    else if (type === 'softbreak' || type === 'linebreak') result += ' ';
   }
-  return buffer.join('');
+  return result;
 }
 
 export class Renderer {
-  private options: RendererOptions;
+  private softbreak: string;
 
-  private buffer: string[] = [];
-
-  constructor(options?: Partial<RendererOptions>) {
-    this.options = { ...defaultOptions, ...options };
+  constructor({ softbreak = '\n' }: Partial<RendererOptions> = {}) {
+    this.softbreak = softbreak;
   }
 
   render(rootNode: Node): string {
-    this.buffer = [];
-
+    const out: string[] = [];
+    const line = () => {
+      if (out.length && !out.at(-1)!.endsWith('\n')) out.push('\n');
+    };
     const walker = rootNode.walker();
-    let event: ReturnType<typeof walker.next> = null;
-
-    while ((event = walker.next())) {
+    for (let event; (event = walker.next()); ) {
       const { node, entering } = event;
-      const convertor = convertors[node.type];
-      if (!convertor) {
-        continue;
-      }
-
-      let skipped = false;
-      const context: Context = {
-        entering,
-        options: this.options,
-        getChildrenText,
-        skipChildren: () => {
-          skipped = true;
-        },
+      const inline = (name: string, attributes = '') => {
+        out.push(entering ? `<${name}${attributes}>` : `</${name}>`);
+      };
+      const block = (name: string, attributes = '') => {
+        if (entering) line();
+        inline(name, attributes);
+        if (!entering) line();
       };
 
-      const converted = convertor(node, context);
-      if (converted) {
-        for (const htmlNode of Array.isArray(converted) ? converted : [converted]) {
-          this.renderHTMLNode(htmlNode);
-        }
-
-        if (skipped) {
+      switch (node.type) {
+        case 'text': out.push(escapeXml(node.literal!)); break;
+        case 'softbreak': out.push(this.softbreak); break;
+        case 'linebreak': out.push('<br />\n'); break;
+        case 'emph': inline('em'); break;
+        case 'strong': inline('strong'); break;
+        case 'strike': inline('del'); break;
+        case 'code': out.push(`<code>${escapeXml(node.literal!)}</code>`); break;
+        case 'htmlInline': out.push(node.literal!); break;
+        case 'link':
+          inline('a', ` href="${escapeXml((node as LinkNode).destination!)}"${titleAttribute(node as LinkNode)}`);
+          break;
+        case 'image': {
+          const src = escapeXml((node as LinkNode).destination!), alt = escapeXml(getChildrenText(node));
+          out.push(`<img src="${src}" alt="${alt}"${titleAttribute(node as LinkNode)} />`);
           walker.resumeAt(node, false);
           walker.next();
+          break;
+        }
+        case 'heading': block(`h${(node as HeadingNode).level}`); break;
+        case 'paragraph': {
+          const item = node.parent, grandparent = item?.parent;
+          if (grandparent?.type === 'list' && (grandparent as ListNode).listData!.tight) break;
+          block('p');
+          // In a spaced-out task list the checkbox sits inside the item's first paragraph, as on GitHub.
+          if (entering && item?.type === 'item' && item.firstChild === node) {
+            const { task, checked } = (item as ListNode).listData!;
+            if (task) out.push(checkbox(checked));
+          }
+          break;
+        }
+        case 'thematicBreak': line(); out.push('<hr />'); line(); break;
+        case 'blockQuote': line(); inline('blockquote'); line(); break;
+        case 'htmlBlock': line(); out.push(node.literal!); line(); break;
+        case 'codeBlock': {
+          const language = (node as CodeBlockNode).info?.split(/\s+/)[0];
+          line();
+          out.push(`<pre><code${language ? ` class="language-${escapeXml(language)}"` : ''}>${escapeXml(node.literal!)}</code></pre>`);
+          line();
+          break;
+        }
+        case 'list': {
+          const { type, start } = (node as ListNode).listData!;
+          if (type === 'bullet') block('ul');
+          else block('ol', start === 1 ? '' : ` start="${start}"`);
+          break;
+        }
+        case 'item': {
+          block('li');
+          const { task, checked } = (node as ListNode).listData!, { tight } = (node.parent as ListNode).listData!;
+          if (entering && task && (tight || node.firstChild?.type !== 'paragraph')) out.push(checkbox(checked));
+          break;
+        }
+        case 'table': block('table'); break;
+        case 'tableHead': block('thead'); break;
+        case 'tableBody': block('tbody'); break;
+        case 'tableRow':
+          if (!entering && node.lastChild) {
+            // Rows shorter than the header get empty cells
+            const { columns } = node.parent!.parent as TableNode;
+            for (let i = (node.lastChild as TableCellNode).endIdx + 1; i < columns.length; i += 1) {
+              line();
+              out.push('<td></td>');
+              line();
+            }
+          }
+          block('tr');
+          break;
+        case 'tableCell': {
+          const { ignored, startIdx } = node as TableCellNode, part = node.parent!.parent!;
+          if (ignored) break;
+          const align = (part.parent as TableNode).columns[startIdx]?.align;
+          block(part.type === 'tableHead' ? 'th' : 'td', align ? ` align="${align}"` : '');
+          break;
         }
       }
     }
-    this.addNewLine();
-
-    return this.buffer.join('');
-  }
-
-  renderHTMLNode(node: HTMLToken) {
-    switch (node.type) {
-      case 'openTag':
-      case 'closeTag':
-        this.renderElementNode(node);
-        break;
-      case 'text':
-        this.renderTextNode(node);
-        break;
-      case 'html':
-        this.renderRawHtmlNode(node);
-        break;
-      default:
-      // no-default-case
-    }
-  }
-
-  private generateOpenTagString(node: OpenTagToken) {
-    const { tagName, classNames, attributes } = node;
-
-    this.buffer.push(`<${tagName}`);
-
-    if (classNames && classNames.length > 0) {
-      this.buffer.push(` class="${classNames.join(' ')}"`);
-    }
-
-    if (attributes) {
-      Object.keys(attributes).forEach((attrName) => {
-        const attrValue = attributes[attrName];
-        this.buffer.push(` ${attrName}="${attrValue}"`);
-      });
-    }
-
-    if (node.selfClose) {
-      this.buffer.push(' /');
-    }
-    this.buffer.push('>');
-  }
-
-  private generateCloseTagString({ tagName }: CloseTagToken) {
-    this.buffer.push(`</${tagName}>`);
-  }
-
-  private addNewLine() {
-    if (this.buffer.length && this.buffer.at(-1)!.at(-1) !== '\n') {
-      this.buffer.push('\n');
-    }
-  }
-
-  private addOuterNewLine(node: TagToken | RawHTMLToken) {
-    if (node.outerNewLine) {
-      this.addNewLine();
-    }
-  }
-
-  private addInnerNewLine(node: TagToken) {
-    if (node.innerNewLine) {
-      this.addNewLine();
-    }
-  }
-
-  private renderTextNode(node: TextToken) {
-    this.buffer.push(escapeXml(node.content));
-  }
-
-  private renderRawHtmlNode(node: RawHTMLToken) {
-    this.addOuterNewLine(node);
-    this.buffer.push(node.content);
-    this.addOuterNewLine(node);
-  }
-
-  private renderElementNode(node: OpenTagToken | CloseTagToken) {
-    if (node.type === 'openTag') {
-      this.addOuterNewLine(node);
-      this.generateOpenTagString(node);
-      if (node.selfClose) {
-        this.addOuterNewLine(node);
-      } else {
-        this.addInnerNewLine(node);
-      }
-    } else {
-      this.addInnerNewLine(node);
-      this.generateCloseTagString(node);
-      this.addOuterNewLine(node);
-    }
+    line();
+    return out.join('');
   }
 }
