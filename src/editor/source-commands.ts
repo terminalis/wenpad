@@ -1,8 +1,8 @@
 import type { FileType } from '../documents/file-types';
 import {
-  commentRanges, commentSyntax, frontMatterEnd, syntaxSpans, type SourceRange, type SyntaxSpan,
+  commentRanges, commentSyntax, frontMatterEnd, syntaxSpans, type SyntaxSpan,
 } from './source-language';
-import { newlineStyle, createProjection, bounds, markdownNodes, sourceLines, splice } from './source-projection';
+import { applyEdits, newlineStyle, createProjection, bounds, markdownNodes, sourceLines, splice } from './source-projection';
 import type { HeadingMdNode } from './parser';
 export interface SourceSelection {
   anchor: number;
@@ -63,10 +63,7 @@ function renumberOrderedList(before: string, beforeSelection: SourceSelection, r
     const line = after.lines[index], m = orderedItem.exec(line.text)!, from = line.start + m[1].length, wanted = String(number++);
     if (m[2] !== wanted) edits.push({ from, to: from + m[2].length, text: wanted });
   }
-  if (!edits.length) return result;
-  let source = result.source;
-  for (const edit of [...edits].reverse()) source = splice(source, edit.from, edit.to, edit.text);
-  const map = (position: number) => edits.reduce((mapped, edit) => position >= edit.to ? mapped + edit.text.length - (edit.to - edit.from) : mapped, position);
+  const { source, map } = applyEdits(result.source, edits);
   return { source, selection: { anchor: map(result.selection.anchor), head: map(result.selection.head) } };
 }
 export function applySourceCommand(source: string, selection: SourceSelection, command: SourceCommand, type: FileType, level = 0): SourceCommandResult | null {
@@ -234,26 +231,22 @@ const convertToText: Transform = ({ source, from, to, type, replace }) => {
   const comments = commentRanges(source, type).filter(span => from === to
     ? span.from <= from && from < span.to
     : span.from < to && span.to > from);
-  const removals: SourceRange[] = [];
+  const removals: { from: number; to: number; text: string }[] = [];
   for (const span of comments) {
     const text = source.slice(span.from, span.to);
     if (syntax.block && text.startsWith(syntax.block[0])) {
       const [open, close] = syntax.block;
-      removals.push({ from: span.from, to: span.from + open.length });
+      removals.push({ from: span.from, to: span.from + open.length, text: '' });
       if (text.length >= open.length + close.length && text.endsWith(close))
-        removals.push({ from: span.to - close.length, to: span.to });
+        removals.push({ from: span.to - close.length, to: span.to, text: '' });
     } else if (syntax.line && text.startsWith(syntax.line)) {
       const length = syntax.line.length;
-      removals.push({ from: span.from, to: span.from + length + (text[length] === ' ' ? 1 : 0) });
+      removals.push({ from: span.from, to: span.from + length + (text[length] === ' ' ? 1 : 0), text: '' });
     }
   }
   if (!removals.length) return null;
-  let text = '', at = 0;
-  for (const removal of removals) { text += source.slice(at, removal.from); at = removal.to; }
-  text += source.slice(at);
-  const mapPosition = (position: number) =>
-    position - removals.reduce((removed, span) => removed + Math.max(0, Math.min(position, span.to) - span.from), 0);
-  return replace(0, source.length, text, mapPosition(from), mapPosition(to));
+  const { source: text, map } = applyEdits(source, removals);
+  return replace(0, source.length, text, map(from), map(to));
 };
 /** A block comment around the selection where the syntax allows one; otherwise a line comment on each line. */
 const convertToComment: Transform = c => {

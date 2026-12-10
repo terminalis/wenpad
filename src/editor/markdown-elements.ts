@@ -198,44 +198,45 @@ export function tableCell(source: string, selection: SourceSelection, step: 1 | 
     return cell ? { anchor: cell.from, head: cell.from + cell.text.length } : selection;
 }
 export type TableOperation = 'addRowToUp' | 'addRowToDown' | 'removeRow' | 'addColumnToLeft' | 'addColumnToRight' | 'removeColumn' | 'alignColumn' | 'removeTable';
+type TableRow = { prefix: string; cells: string[]; suffix: string; eol: string };
+/** Changes the rows in place, or returns false when the table doesn't allow it. */
+type TableEdit = (rows: TableRow[], at: { row: number; column: number; columnCount: number }, align: 'left' | 'center' | 'right') => void | false;
+const addRow = (offset: number): TableEdit => (rows, { row, columnCount }) => {
+    if (rows.length >= 101)
+        return false;
+    rows.splice(Math.max(2, row + offset), 0, { prefix: rows[1].prefix, cells: Array(columnCount).fill(''), suffix: '', eol: '' });
+};
+const addColumn = (offset: number): TableEdit => (rows, { column, columnCount }) => {
+    if (columnCount >= 50)
+        return false;
+    rows.forEach((row, i) => row.cells.splice(column + offset, 0, i === 1 ? '---' : ''));
+};
+const tableEdits: Record<TableOperation, TableEdit> = {
+    addRowToUp: addRow(0), addRowToDown: addRow(1),
+    addColumnToLeft: addColumn(0), addColumnToRight: addColumn(1),
+    removeRow: (rows, { row }) => {
+        if (row < 2 || rows.length <= 3)
+            return false;
+        rows.splice(row, 1);
+    },
+    removeColumn: (rows, { column, columnCount }) => {
+        if (columnCount <= 1)
+            return false;
+        rows.forEach(row => row.cells.splice(column, 1));
+    },
+    alignColumn: (rows, { column }, align) => { rows[1].cells[column] = { left: ':---', center: ':---:', right: '---:' }[align]; },
+    removeTable: rows => { rows.length = 0; },
+};
 export function transformTable(source: string, selection: SourceSelection, op: TableOperation, align: 'left' | 'center' | 'right' = 'left'): SourceCommandResult | null {
     const c = tableContext(source, selection);
     if (!c)
         return null;
-    if (op.startsWith('addRow') && c.rows.length >= 101 || op.startsWith('addColumn') && c.columnCount >= 50)
+    const rows = c.rows.map(({ prefix, suffix, eol }, i) => ({ prefix, cells: c.cells[i], suffix, eol }));
+    if (tableEdits[op](rows, c, align) === false)
         return null;
-    if (op === 'removeTable')
-        return replace(source, c.from, c.to, c.rows[0].prefix);
-    const rows = c.cells.map(r => [...r]), eols = c.rows.map(r => r.eol), prefixes=c.rows.map(r=>r.prefix),suffixes=c.rows.map(r=>r.suffix);
-    if (op === 'removeRow') {
-        if (c.row < 2 || rows.length <= 3)
-            return null;
-        rows.splice(c.row, 1);
-        eols.splice(c.row, 1);
-        prefixes.splice(c.row,1);suffixes.splice(c.row,1);
-    }
-    else if (op.startsWith('addRow')) {
-        const at = Math.max(2, c.row + (op === 'addRowToDown' ? 1 : 0));
-        rows.splice(at, 0, Array(c.columnCount).fill(''));
-        eols.splice(at, 0, newlineStyle(source));
-        prefixes.splice(at,0,c.rows[1].prefix);suffixes.splice(at,0,'');
-    }
-    else if (op === 'removeColumn') {
-        if (c.columnCount <= 1)
-            return null;
-        rows.forEach(r => r.splice(c.column, 1));
-    }
-    else if (op.startsWith('addColumn')) {
-        const at = c.column + (op === 'addColumnToRight' ? 1 : 0);
-        rows.forEach((r, i) => r.splice(at, 0, i === 1 ? '---' : ''));
-    }
-    else if (op === 'alignColumn') {
-        rows[1][c.column] = align === 'center' ? ':---:' : align === 'right' ? '---:' : ':---';
-    }
-    else
-        return null;
-    const text = rows.map((r, i) => prefixes[i]+'| ' + r.join(' | ') + ' |'+suffixes[i] + (i < rows.length - 1 ? eols[i] || newlineStyle(source) : '')).join('');
-    return replace(source, c.from, c.to, text);
+    const nl = newlineStyle(source);
+    const text = rows.map((r, i) => r.prefix + '| ' + r.cells.join(' | ') + ' |' + r.suffix + (i < rows.length - 1 ? r.eol || nl : '')).join('');
+    return replace(source, c.from, c.to, rows.length ? text : c.rows[0].prefix);
 }
 function semanticLabel(node:MdNode):string {
     const walker=node.walker(),parts:string[]=[];let event;

@@ -609,7 +609,7 @@ export class WenPadController {
     if (!readOnly && (!this.isEditable() || this.commandState(command).disabled)) return false;
     if ((sourceCommands as readonly string[]).includes(command))
       return this.applySourceCommand(command as SourceCommand, level);
-    if ('writeOnly' in commandRegistry[command]) return this.transformTable(command as TableOperation);
+    if ('table' in commandRegistry[command]) return this.transformTable(command as TableOperation);
     return this.routes[command]?.() ?? false;
   }
   setFileType(type: FileType) {
@@ -842,7 +842,7 @@ export class WenPadController {
     if (command === 'convertToComment' || command === 'convertToText') {
       return { selected:false, disabled:this.composing || !this.mounted || !this.isEditable() || !this.conversionAvailable(command) };
     }
-    if ('writeOnly' in entry) {
+    if ('table' in entry) {
       const c=this.sourceTableContext();
       const disabled=!c||this.composing||(command==='removeColumn'&&c.columnCount<=1)||(command==='removeRow'&&(c.row<2||c.rows.length<=3));
       return {selected:false,disabled};

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Parser, Renderer } from '@/parser';
 import { mount } from './mount';
-import { writeEligibility } from '@/supported-syntax';
+import { unsupportedSyntax } from '@/supported-syntax';
 function rendered(source: string) {
   const el = document.createElement('div');
   el.innerHTML = new Renderer().render(new Parser().parse(source));
@@ -58,7 +58,7 @@ it('Edit blank paragraphs remain supported across Preview visits', () => {
   const {schema} = t.markdown.view.state, {paragraph} = schema.nodes;
   const lines = [paragraph.create(), paragraph.create(), paragraph.create(null, schema.text('world'))];
   t.markdown.view.dispatch(t.markdown.view.state.tr.insert(t.markdown.view.state.doc.content.size, lines));
-  expect(writeEligibility(t.session.current.source).editable).toBe(true);
+  expect(unsupportedSyntax(t.session.current.source)).toEqual([]);
   expect(t.session.current.source).not.toContain('<br>');
   t.controller.setMode('markdown'); t.controller.setMode('preview');
   expect(t.controller.isEditable()).toBe(false);
@@ -66,7 +66,7 @@ it('Edit blank paragraphs remain supported across Preview visits', () => {
   t.controller.setMode('markdown'); t.controller.execute('undo');
   expect(t.session.current.source).toBe('hello');
 });
-it.each(['<br>', '<br class="x">', '<div>hello</div>', 'hello <b>world</b>'])('general HTML stays restricted: %s', source => expect(writeEligibility(source).editable).toBe(false));
+it.each(['<br>', '<br class="x">', '<div>hello</div>', 'hello <b>world</b>'])('general HTML stays restricted: %s', source => expect(unsupportedSyntax(source)).not.toEqual([]));
 it.each(['hello  \nworld\n\nnext', 'hello\\\nworld\n\nnext', '**hello\nworld**\n\nnext'])('maps the following block after an inline break: %s', source => {
   const t = mount(source + '\n\nlast', 'preview');
   t.controller.goToSource(source.indexOf('next'));

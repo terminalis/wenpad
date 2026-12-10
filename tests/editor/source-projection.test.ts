@@ -1,4 +1,5 @@
 import {
+  applyEdits,
   createProjection,
   replaceDisplay,
   decodeSource,
@@ -21,6 +22,11 @@ it('UTF-8 roundtrips BOM, mixed newlines, Unicode and no final newline', () => {
     expect(s.current.revision).toBe(0);
   }
   expect(() => decodeSource(new Uint8Array([255]))).toThrow(/UTF-8/);
+});
+it('applies edits together and keeps each offset on its text', () => {
+  const { source, map } = applyEdits('100. a // b', [{ from: 0, to: 3, text: '9' }, { from: 7, to: 10, text: '' }]);
+  expect(source).toBe('9. a b');
+  expect([0, 1, 2, 3, 5, 7, 9, 10, 11].map(map)).toEqual([0, 1, 1, 1, 3, 5, 5, 5, 6]);
 });
 it('maps offsets and preserves untouched raw spans', () => {
   const source = '\uFEFFa\r\nb\nc\rfinal';

@@ -36,4 +36,3 @@ export interface DocumentSession {
   subscribe(listener: (version: SourceVersion) => void): () => void;
 }
 export type SyntaxIssue = { from: number; to: number; reason: string };
-export type WriteEligibility = { editable: true } | { editable: false; issues: SyntaxIssue[] };
