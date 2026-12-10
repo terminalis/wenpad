@@ -2,11 +2,12 @@
 // file dialogs and file access.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod failure;
 mod git;
 mod github;
 mod webview;
 
-use git::Failure;
+use failure::{message, Failure};
 use github::GitHub;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -163,7 +164,7 @@ async fn with_login<T: Send + 'static>(
     let login = github.login().await;
     let result = tauri::async_runtime::spawn_blocking(move || work(login))
         .await
-        .map_err(|error| git::message(error.to_string()))?;
+        .map_err(|error| message(error.to_string()))?;
     github.checked(result).await
 }
 
@@ -177,7 +178,7 @@ async fn git_clone(
     progress: Channel<git::Step>,
 ) -> Result<git::Cloned, Failure> {
     git::check_address(&url)?;
-    let into = reach_in(&app, &folder).map_err(git::message)?;
+    let into = reach_in(&app, &folder).map_err(message)?;
     let cancelled = app.state::<Cloning>().start();
     with_login(&github, move |login| {
         let mut shown = None;
@@ -213,7 +214,7 @@ fn git_tracked(app: tauri::AppHandle, root: String, path: String) -> Result<bool
 /// Refuses Publish before anything is committed, with the words Publish itself uses.
 #[tauri::command(async)]
 fn git_publishable(app: tauri::AppHandle, repository: String) -> Result<(), Failure> {
-    git::publishable(&repository_in(&app, &repository).map_err(git::message)?).map(|_| ())
+    git::publishable(&repository_in(&app, &repository).map_err(message)?).map(|_| ())
 }
 
 #[tauri::command]
@@ -223,7 +224,7 @@ async fn git_fetch(
     repository: String,
 ) -> Result<git::Fetched, Failure> {
     with_login(&github, move |login| {
-        let repo = repository_in(&app, &repository).map_err(git::message)?;
+        let repo = repository_in(&app, &repository).map_err(message)?;
         git::fetch(&repo, login.as_ref())
     })
     .await
@@ -239,7 +240,7 @@ async fn git_sync(
     author: Option<git::Author>,
 ) -> Result<git::Synced, Failure> {
     with_login(&github, move |login| {
-        let repo = repository_in(&app, &repository).map_err(git::message)?;
+        let repo = repository_in(&app, &repository).map_err(message)?;
         git::sync(
             &repo,
             fetched.as_deref(),
@@ -297,10 +298,10 @@ async fn github_publish(
     name: String,
     private: bool,
 ) -> Result<git::Synced, Failure> {
-    let branch = git::publishable(&repository_in(&app, &repository).map_err(git::message)?)?;
+    let branch = git::publishable(&repository_in(&app, &repository).map_err(message)?)?;
     let url = github.create(&name, private).await?;
     with_login(&github, move |login| {
-        let repo = repository_in(&app, &repository).map_err(git::message)?;
+        let repo = repository_in(&app, &repository).map_err(message)?;
         git::publish(&repo, &url, &branch, login.as_ref())
     })
     .await

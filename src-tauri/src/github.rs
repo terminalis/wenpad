@@ -2,7 +2,8 @@
 // The token stays on this side, in the system's credential store, and goes only to github.com and api.github.com,
 // over HTTPS, following no redirects.
 
-use crate::git::{message, Failure, Login};
+use crate::failure::{message, Failure};
+use crate::git::Login;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::sync::Mutex;
