@@ -6,7 +6,7 @@ type Pickers = {
   showSaveFilePicker(options: unknown): Promise<FileHandle>;
 };
 const pickers = () => window as unknown as Pickers;
-/** What the picker returns, or null when the person cancels it. Opens the picker synchronously. */
+/** What the picker returns, or null when the person cancels it. */
 async function pick<T>(open: () => Promise<T>): Promise<T | null> {
   try {
     return await open();
@@ -21,7 +21,6 @@ export async function chooseFile(): Promise<FileHandle | null> {
 export function chooseFolder(): Promise<DirectoryHandle | null> {
   return pick(() => pickers().showDirectoryPicker({ mode: 'readwrite' }));
 }
-/** Call directly from the click handler, before other asynchronous work. */
 export function pickSaveLocation(name: string, type: ExportType): Promise<FileHandle | null> {
   const descriptor = fileDescriptor(type);
   const types = descriptor

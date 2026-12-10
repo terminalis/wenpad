@@ -1,9 +1,9 @@
 import { basename } from './paths';
 import type { FolderSource } from './folder';
-import type { FileSource, TreeEntry } from './types';
+import type { TreeEntry } from './types';
 const skipped = new Set(['.git', 'node_modules']);
 /** Every entry under `directory`, breadth first. `hide` leaves out .git and node_modules folders. */
-async function* walk(source: FileSource, directory: string, hide: boolean): AsyncGenerator<TreeEntry> {
+async function* walk(source: FolderSource, directory: string, hide: boolean): AsyncGenerator<TreeEntry> {
   const queue = [directory];
   while (queue.length)
     for (const entry of await source.list(queue.shift()!)) {
@@ -15,7 +15,7 @@ async function* walk(source: FileSource, directory: string, hide: boolean): Asyn
     }
 }
 /** File-name search over a whole source, breadth first, stopping after `limit` files. */
-export async function findFiles(source: FileSource, query: string, limit = 20_000) {
+export async function findFiles(source: FolderSource, query: string, limit = 20_000) {
   const needle = query.toLowerCase(), paths: string[] = [];
   let seen = 0;
   for await (const entry of walk(source, '', true)) {
@@ -26,7 +26,7 @@ export async function findFiles(source: FileSource, query: string, limit = 20_00
   return { paths, limited: false };
 }
 /** How many files a folder holds, hidden ones included. The desktop app does not list `.git`, so its files are not counted. */
-export async function countFiles(source: FileSource, directory: string) {
+export async function countFiles(source: FolderSource, directory: string) {
   let count = 0;
   for await (const entry of walk(source, directory, false)) if (entry.kind === 'file') count++;
   return count;
@@ -39,7 +39,7 @@ export async function holdsRepository(source: FolderSource, directory: string) {
   return false;
 }
 /** Every folder in a source, the root ('') first, breadth first, skipping .git and node_modules. */
-export async function findFolders(source: FileSource) {
+export async function findFolders(source: FolderSource) {
   const folders = [''];
   for await (const entry of walk(source, '', true)) if (entry.kind === 'directory') folders.push(entry.path);
   return folders;

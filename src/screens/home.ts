@@ -90,8 +90,8 @@ export function home(
   failed = false
 ) {
   const screen = el('div', { id: 'home' });
-  // One ⋯ menu serves every file on Home, filled for the file whose ⋯ opens it. Delete… is offered only in a folder
-  // WenPad can write to: it cannot delete a file opened on its own, and Remove deletes one kept only in WenPad.
+  // One ⋯ menu serves every file on Home, filled for the file whose ⋯ opens it. Delete… is offered only in a
+  // folder: WenPad cannot delete a file opened on its own, and Remove deletes one kept only in WenPad.
   const fileMenu = new PopupMenu('File actions', 'file-menu', { alignEnd: true });
   const actionsButton = (row: DraftSummary, list: 'favourite' | 'recent') => {
     const items = (): MenuItem[] => {

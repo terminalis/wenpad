@@ -1,4 +1,4 @@
-// What a version of WenPad adds to the shared app through start(): the desktop app's git and GitHub. The web app adds none.
+// What the desktop app adds to the shared app through start(): its git and GitHub. The browser tests' page adds none of its own.
 import type { Identity } from './documents/types';
 import type { OpenDocument } from './screens/workspace';
 import type { FolderSource } from './sources/folder';
@@ -26,7 +26,7 @@ export interface Extensions {
   changed?(source: FolderSource, change: FileChange): Promise<void>;
   /** Shows a file's history its own way; resolves false to leave it to Version history. */
   history?(doc: OpenDocument, use: Use): Promise<boolean>;
-  /** Adds to the Folder panel of a folder WenPad can write to, each time the panel is drawn. */
+  /** Adds to the Folder panel of an open folder, each time the panel is drawn. */
   folder?(source: FolderSource, panel: HTMLElement): void;
   /** Adds to Home: `header` is its header, `actions` the row of New file, Open file and Open folder. */
   home?(header: HTMLElement, actions: HTMLElement): void;

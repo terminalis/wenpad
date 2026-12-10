@@ -39,7 +39,7 @@ let workspace: Workspace | undefined,
   starting = true,
   pending: Route | undefined,
   fileSave: Promise<boolean> | undefined;
-/** A new browser-only draft. */
+/** A new draft, only in this app. */
 function newDraft(
   { source = '', title = 'Untitled file', fileType = 'markdown' as FileType } = {}
 ): DraftRecord {
@@ -47,7 +47,7 @@ function newDraft(
   return { id, identity: { kind: 'local', id }, current: { source, revision: 0 }, title, fileType,
     favourite: false, localBaseline: null, lastOpened: Date.now(), storageRevision: 0 };
 }
-/** A browser-only copy of the document, titled "name (suffix).ext". */
+/** A copy of the document, only in this app, titled "name (suffix).ext". */
 function copyOf(doc: OpenDocument, suffix: string) {
   return newDraft({ source: doc.session.current.source, title: suffixed(doc.title, suffix), fileType: doc.fileType });
 }
@@ -154,8 +154,8 @@ async function show(route: Route, checked = false) {
     doc.mode = 'markdown';
     if (doc.session.identity.kind === 'source') {
       const { sourceId, path } = doc.session.identity, source = await restoreSource(sourceId);
-      // Reopening checks the disk before the workspace renders, so its banner shows; never prompts.
-      if (source && !checked && (await source.permission(false)) === 'granted') {
+      // Reopening checks the disk before the workspace renders, so its banner shows.
+      if (source && !checked) {
         const disk = await readDisk(source, path).catch(() => null);
         if (disk) await reconcile(doc, disk);
       }
@@ -197,7 +197,7 @@ function goToSection(id: string, section: string) {
     .find(h => h.id === section || encodeURIComponent(h.id) === section);
   if (heading) workspace.controller.goToSource(heading.from);
 }
-/** Opens a new browser-only draft, made once the open one is stored. */
+/** Opens a new draft, made once the open one is stored. */
 function openNew(draft: () => DraftRecord) {
   void transition(() => show({ screen: 'editor', id: retain(draft()).session.id }));
 }
@@ -267,29 +267,26 @@ async function favouriteRecent(id: string, favourite: boolean) {
   await (open ? open.autosave.updateMetadata({ favourite }) : updateDraft(id, { favourite }));
   await refreshHome();
 }
-/** Home's Rename…, as File › Rename does it: on disk in a folder WenPad can write to, else the name Save as uses.
+/** Home's Rename…, as File › Rename does it: on disk in a folder, else the name Save as uses.
  * Home redraws once the dialog has closed and given focus back to the file's ⋯. */
 async function renameRecent(id: string) {
   const row = (await listRecent()).find(r => r.id === id);
   if (!row) return;
   const { identity } = row, source = identity.kind === 'source' ? await restoreSource(identity.sourceId) : undefined;
   const redraw = () => void refreshHome();
-  if (identity.kind === 'source' && source instanceof FolderSource) {
-    if ((await source.permission(true)) !== 'granted') return notice(`WenPad needs permission to open ${source.label}.`);
+  if (identity.kind === 'source' && source instanceof FolderSource)
     return renameDialog(identity.path, (from, to) => moveFile(source, from, to), redraw);
-  }
   nameDialog('Rename file', 'File name', 'Rename', row.title, async title => {
     const fileType = /\.[^.]+$/.test(title) ? fileTypeForName(title) : row.fileType, open = documents.get(id);
     await (open ? open.autosave.updateMetadata({ title, fileType }) : updateDraft(id, { title, fileType }));
     return null;
   }, '', redraw);
 }
-/** Home's Delete…, for a file in a folder: the Folder panel's delete, after asking for the folder where needed. */
+/** Home's Delete…, for a file in a folder: the Folder panel's delete. */
 async function deleteRecent(id: string) {
   const row = (await listRecent()).find(r => r.id === id);
   const { identity } = row ?? {}, source = identity?.kind === 'source' ? await restoreSource(identity.sourceId) : undefined;
   if (identity?.kind !== 'source' || !(source instanceof FolderSource)) return;
-  if ((await source.permission(true)) !== 'granted') return notice(`WenPad needs permission to open ${source.label}.`);
   await deleteEntry(source, identity.path, 'file');
   await refreshHome();
 }
@@ -368,14 +365,13 @@ async function adoptFiles(folder: FolderSource) {
     else if (moved && current.screen === 'home') await transition(() => show(current));
   } catch (error) { notice(error); }
 }
-function showFolder(source: FileSource) {
+function showFolder(source: FolderSource) {
   openFolderDialog(source, path => openPath(source, path));
 }
 async function openRecentFolder(id: string) {
   // Home lists only remembered folders, and those always reopen as folders.
-  const source = (await restoreSource(id))!;
-  if ((await source.permission(true)) !== 'granted') return notice(`WenPad needs permission to open ${source.label}.`);
-  await adoptFiles(source as FolderSource);
+  const source = await restoreSource(id) as FolderSource;
+  await adoptFiles(source);
   showFolder(source);
 }
 /** Reads a source file into an open document. A document still open in memory, or a stored draft, is
@@ -449,8 +445,7 @@ async function createFile(source: FolderSource, path: string) {
     await openPath(source, path);
   } catch (error) { notice(error); }
 }
-/** Why a file operation failed. A missing file reads the same from every source;
- * the browser's own wording names no file. */
+/** Why a file operation failed. A missing file is named by its path in its source, not its full path on disk. */
 const reason = (error: unknown, source?: FileSource, path?: string) =>
   error instanceof DOMException && error.name === 'NotFoundError' && source && path
     ? `${path} is not in ${source.label}.` : errorText(error);
@@ -493,7 +488,7 @@ function refocus() {
   if (workspace && document.activeElement === document.body) workspace.controller.focusDocument();
 }
 /** Delete a file, or a folder and everything in it, after asking.
- * Browsers cannot use the Recycle Bin, so this is permanent. */
+ * It does not go to the Recycle Bin, so this is permanent. */
 function deleteEntry(source: FolderSource, path: string, kind: 'file' | 'directory') {
   return transition(async () => {
     const name = basename(path), count = kind === 'directory' ? await countFiles(source, path) : 0;
@@ -531,7 +526,6 @@ function startSave(doc: OpenDocument, saveAs: boolean, overwrite = false) {
 function saveFile(saveAs: boolean) {
   if (!workspace || navigating) return;
   const doc = workspace.document;
-  // writeFile opens the save picker immediately, within the user gesture.
   if (saveAs || !extensions.save || !hasUnsavedChanges(doc.session.identity, doc.session.current, doc.localBaseline))
     return startSave(doc, saveAs);
   saveWithExtension(doc);
@@ -550,7 +544,7 @@ function report(doc: OpenDocument, text: string) {
 /** Save the document to its file (or a new one). Resolves true once the file on disk holds this version. */
 async function writeFile(doc: OpenDocument, saveAs: boolean, overwrite = false): Promise<boolean> {
   const identity = doc.session.identity, source = sourceFor(identity);
-  const inPlace = !saveAs && identity.kind === 'source' && !!source?.writable;
+  const inPlace = !saveAs && !!source;
   const picker = inPlace ? null : pickSaveLocation(doc.title, doc.fileType);
   try {
     if (workspace?.document === doc && !(await settle())) { await picker; return false; }
@@ -562,14 +556,13 @@ async function writeFile(doc: OpenDocument, saveAs: boolean, overwrite = false):
       const held = await folderHolding(handle);
       if (held) target = held;
       else {
-        // Test doubles and some browsers give nameless handles: fall back to the suggested name.
+        // A test's stand-in handle may have no name, so the suggested one names it.
         const file = await addFile({ handle, name: handle.name ?? fileName(doc.title, doc.fileType) });
         target = { source: file, path: file.label };
       }
     } else target = { source: source!, path: (identity as { path: string }).path };
     const expected = picker || overwrite ? null : doc.localBaseline?.version ?? null;
-    // A writable source, or the folder or file just picked, can write.
-    const result = await target.source.write!(target.path, bytes, expected);
+    const result = await target.source.write(target.path, bytes, expected);
     if (result.kind === 'conflict') { showConflict(doc); return false; }
     doc.diskChange = undefined;
     if (picker) doc.session.identity = { kind: 'source', sourceId: target.source.id, path: target.path };

@@ -72,7 +72,8 @@ export interface WorkspaceActions {
 /** Whether a file opened from a source has changes its file lacks. */
 const unsaved = ({ session, localBaseline }: OpenDocument) =>
   hasUnsavedChanges(session.identity, session.current, localBaseline);
-/** An open file's folder, when WenPad can rename, move and delete files in it. */
+/** An open file's folder, where WenPad can rename, move and delete files; null for a file opened on its own or only in
+ * this app. */
 const folderOf = ({ session }: OpenDocument) => {
   const source = sourceFor(session.identity);
   return source instanceof FolderSource ? source : null;
@@ -187,7 +188,6 @@ export class Workspace {
   private path() { return pathOf(this.document); }
   private info() { return sourceInfoFor(this.identity); }
   private source() { return sourceFor(this.identity) ?? null; }
-  /** The open file's folder, when WenPad can rename, move and delete files in it. */
   private managed() { return folderOf(this.document); }
   /** The header, tools row, side panels, writing column and recovery bar, wired to their commands. */
   private markup() {
@@ -246,8 +246,7 @@ export class Workspace {
     const focus = Object.assign(button('', () => this.toggle('focus')), { id: 'focus-toggle' });
     const report = el('div', { className: 'editor-report' }, el('span', { id: 'file-status', role: 'status' }), focus);
     const column = el('main', { className: 'writing-column' },
-      el('div', { id: 'access-bar', hidden: true }), el('div', { id: 'disk-change-host' }),
-      el('div', { id: 'editor' }), el('footer', { className: 'editor-footer' }, status, state, report));
+      el('div', { id: 'disk-change-host' }), el('div', { id: 'editor' }), el('footer', { className: 'editor-footer' }, status, state, report));
     const body = el('div', { className: 'workspace-body' }, documents, column,
       el('aside', { id: 'repository-panel', ariaLabel: 'Folder' }));
     // On narrow screens the dimmed area behind an open drawer is .workspace-body's own ::after overlay.
@@ -472,68 +471,51 @@ export class Workspace {
       host.append(diskChangeBanner(basename(identity.path), this.actions.diskChoices(doc),
         () => this.showDiskChange()));
   }
-  /** The Folder panel, its access bar, Insert › Image › From folder…, images and relative links. */
+  /** The Folder panel, Insert › Image › From folder…, images and relative links. */
   private wireFolder() {
-    const actions = this.actions, access = this.part('#access-bar');
+    const actions = this.actions, folder = this.managed();
     // A single file has no folder to show: the panel offers Open folder… instead.
-    const single = this.source()?.kind === 'file', folder = single ? null : this.source();
-    const managed = this.managed();
-    const renderPanel = (needsAccess: boolean) => {
+    const single = this.source()?.kind === 'file';
+    const renderPanel = () => {
       const identity = this.identity, info = this.info();
       renderFolderPanel(this.part('#repository-panel'), {
-        source: needsAccess ? null : folder,
+        source: folder,
         label: identity.kind === 'source' && !single ? info?.label ?? null : null,
         current: identity.kind === 'source' ? identity.path : null,
-        unavailable: needsAccess ? `Allow access to ${folder?.label} to see its files.`
-          : single ? 'This file was opened on its own, not from a folder.'
+        unavailable: single ? 'This file was opened on its own, not from a folder.'
           : identity.kind === 'source' && !folder ? locationText(identity, info) : null,
         open: path => actions.openPath(folder!, path),
         openFolder: actions.openFolder,
-        // Only a folder WenPad can write to offers new files and folders, and the ⋯ menus.
-        ...(managed && {
-          newFile: (path: string) => actions.createFile(managed, path),
-          createFolder: (path: string) => actions.createFolder(managed, path),
-          move: (from: string, to: string) => actions.moveFile(managed, from, to),
-          remove: (path: string, kind: 'file' | 'directory') =>
-            actions.deleteEntry(managed, path, kind),
+        ...(folder && {
+          newFile: (path: string) => actions.createFile(folder, path),
+          createFolder: (path: string) => actions.createFolder(folder, path),
+          move: (from: string, to: string) => actions.moveFile(folder, from, to),
+          remove: (path: string, kind: 'file' | 'directory') => actions.deleteEntry(folder, path, kind),
         }),
-        grant: needsAccess ? grant : undefined,
         // Rows are shown only with a folder.
         unsaved: path =>
           this.documents.some(d => isAt(d.session.identity, folder!.id, path) && unsaved(d)),
         signal: this.abort.signal,
       });
-      if (managed && !needsAccess) extensions.folder?.(managed, this.part('#repository-panel'));
+      if (folder) extensions.folder?.(folder, this.part('#repository-panel'));
     };
-    const grant = async () => {
-      if (folder instanceof FolderSource && (await folder.permission(true)) === 'granted') {
-        access.hidden = true;
-        renderPanel(false);
-      }
-    };
-    if (folder instanceof FolderSource) void folder.permission(false).then(state => {
-      const needs = state !== 'granted';
-      access.hidden = !needs;
-      access.replaceChildren(button(`Allow access to ${folder.label}`, () => void grant()));
-      renderPanel(needs);
-    });
-    else renderPanel(false);
+    renderPanel();
     // Left unset outside a folder, which disables Insert › Image › From folder….
     this.controls.onFolderImage = folder ? () => imageFromFolderDialog(folder, this.path(),
       path => { this.controller.insertElement({ kind: 'image', url: path, text: '' }); }, relativePath,
       reference => this.folderLinks?.image(reference) ?? Promise.resolve(null))
       : undefined;
-    this.controller.setImageSaver(managed ? async files => {
+    this.controller.setImageSaver(folder ? async files => {
       const directory = dirname(this.path()), paths: string[] = [];
       for (const file of files) {
         const bytes = new Uint8Array(await file.arrayBuffer()), name = file.name || 'image.png';
         let path = join(directory, name);
-        for (let n = 2; (await managed.create(path, bytes)).kind === 'exists'; n++)
+        for (let n = 2; (await folder.create(path, bytes)).kind === 'exists'; n++)
           path = join(directory, suffixed(name, String(n)));
-        void extensions.changed?.(managed, { kind: 'create', path }).catch(notice);
+        void extensions.changed?.(folder, { kind: 'create', path }).catch(notice);
         paths.push(relativePath(this.path(), path));
       }
-      void grant();
+      renderPanel();
       return paths;
     } : null);
     if (folder) {
@@ -591,7 +573,7 @@ export class Workspace {
     this.part('#open-documents').replaceChildren(...this.documents.map(doc => this.documentRow(doc)));
   }
   /** An open file's row: its name and ⋯, then its headings while shown. The ⋯ shows or hides the headings when it has
-   * any, and holds Rename…, Close and, in a folder WenPad can write to, Move to… and Delete…. A heading goes to its
+   * any, and holds Rename…, Close and, in a folder, Move to… and Delete…. A heading goes to its
    * place, switching to the file first when it isn't the current one. */
   private documentRow(doc: OpenDocument) {
     const id = doc.session.id, current = doc === this.document;

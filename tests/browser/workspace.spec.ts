@@ -89,6 +89,42 @@ test('direct document URL opens Edit', async ({
   await page.reload();
   await expect(editor(page)).toHaveText('# Intended');
 });
+test('a draft and a folder stored by 1.0.0 still open', async ({ page }) => {
+  // A page of the same origin without the app, so only these records make the database.
+  await page.goto('/theme.js');
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('wenpad-local', 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      db.createObjectStore('documents', { keyPath: 'id' }).put({
+        title: 'notes.md', fileType: 'markdown', favourite: false,
+        localBaseline: { source: '# Saved', revision: 0, version: '4c1f7fbc1a9d5a1ba8a2e7a9f6ed1a0b8e5ad3f2' },
+        id: 'b7a4c1de-5a0e-4c53-9d0c-0a4c2f1f6f10',
+        identity: { kind: 'source', sourceId: '5f0c9a52-7c3e-4a44-8d4e-3f3a6f0f2b11', path: 'docs/notes.md' },
+        current: { source: '# Kept from 1.0.0', revision: 4 },
+        lastOpened: 1760000000000, storageRevision: 3,
+      });
+      db.createObjectStore('preferences');
+      db.createObjectStore('sources', { keyPath: 'id' }).put({
+        id: '5f0c9a52-7c3e-4a44-8d4e-3f3a6f0f2b11', kind: 'folder', label: 'project',
+        locator: { path: 'C:\\project', name: 'project', kind: 'directory' }, lastOpened: 1760000000000,
+      });
+      db.createObjectStore('versions', { keyPath: 'id' }).createIndex('key', 'key');
+      db.createObjectStore('version-bodies', { keyPath: 'id' });
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  }));
+  await home(page);
+  await expect(page.getByRole('group', { name: 'Recent folders' }).getByRole('button', { name: 'project', exact: true }))
+    .toBeVisible();
+  const row = page.locator('#recent .recent-row').filter({ hasText: 'notes.md' });
+  await expect(row.locator('.recent-folder')).toHaveText('project › docs');
+  await expect(row.locator('.recent-state')).toHaveText('Unsaved changes');
+  await row.getByRole('button', { name: 'notes.md', exact: true }).click();
+  await expect(editor(page)).toHaveText('# Kept from 1.0.0');
+  await expect(page.locator('#save-state')).toHaveText('Unsaved changes (kept in this app)');
+});
 test('independent panels, keyboard menus/settings/link dialog', async ({
   page,
 }) => {

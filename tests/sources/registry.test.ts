@@ -60,13 +60,6 @@ test('folderHolding makes a folder remembered from an earlier visit live, and on
   expect(held?.source.id).toBe('folder-1');
   expect(registry.openSource('folder-1')).toBe(held?.source);
 });
-test('folderHolding skips a folder that would have to ask for permission', async () => {
-  const project = fakeDirectory('project', { 'a.md': 'A' });
-  const requestPermission = vi.fn(async () => 'granted' as PermissionState);
-  await registry.addFolder({ ...project.handle, queryPermission: async () => 'prompt', requestPermission });
-  expect(await registry.folderHolding(await fileIn(project, 'a.md'))).toBeNull();
-  expect(requestPermission).not.toHaveBeenCalled();
-});
 test('folderHolding is null for a file outside every remembered folder', async () => {
   await registry.addFolder(fakeDirectory('project', { 'a.md': 'A' }).handle);
   expect(await registry.folderHolding(await fileIn(fakeDirectory('elsewhere', { 'a.md': 'A' }), 'a.md'))).toBeNull();
