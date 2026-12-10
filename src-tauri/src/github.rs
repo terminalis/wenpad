@@ -2,9 +2,10 @@
 // The token stays on this side, in the system's credential store, and goes only to github.com and api.github.com,
 // over HTTPS, following no redirects.
 
-use crate::git::{message, Failure, Login};
+use crate::failure::{message, Failure};
+use crate::git::Login;
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -30,8 +31,8 @@ struct Signed {
 }
 
 /// The code the sign-in dialog shows, where to enter it, and for how many seconds it lasts.
-#[derive(Serialize, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[serde(rename_all(serialize = "camelCase"))]
 pub struct DeviceCode {
     pub user_code: String,
     pub verification_uri: String,
@@ -39,7 +40,7 @@ pub struct DeviceCode {
 }
 
 /// A sign-in under way: the code WenPad polls with, and how long to wait between polls.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Deserialize, Clone, Debug, PartialEq)]
 struct Pending {
     device_code: String,
     interval: u64,
@@ -47,11 +48,7 @@ struct Pending {
 
 /// How a sign-in ended. `remembered` is false when the token could only be kept in memory.
 #[derive(Serialize, Debug, PartialEq)]
-#[serde(
-    tag = "kind",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
+#[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Ended {
     SignedIn { account: Account, remembered: bool },
     Expired,
@@ -60,8 +57,8 @@ pub enum Ended {
 }
 
 /// One of the account's repositories, for Clone's list.
-#[derive(Serialize, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[serde(rename_all(serialize = "camelCase"))]
 pub struct Repository {
     pub full_name: String,
     pub clone_url: String,
@@ -82,55 +79,31 @@ fn unreadable() -> Failure {
     message("GitHub's answer couldn't be read.")
 }
 
+/// A sign-in endpoint's answer: the token, or why there is none.
+#[derive(Deserialize)]
+struct SignInReply {
+    access_token: Option<String>,
+    error: Option<String>,
+    error_description: Option<String>,
+}
+
 /// GitHub's reason in an error answer from a sign-in endpoint.
 fn sign_in_error(body: &str) -> Failure {
-    #[derive(Deserialize)]
-    struct Reply {
-        error: Option<String>,
-        error_description: Option<String>,
-    }
-    match serde_json::from_str::<Reply>(body) {
-        Ok(Reply {
-            error_description: Some(text),
-            ..
-        })
-        | Ok(Reply {
-            error: Some(text), ..
-        }) => message(text),
-        _ => unreadable(),
-    }
+    serde_json::from_str::<SignInReply>(body)
+        .ok()
+        .and_then(|reply| reply.error_description.or(reply.error))
+        .map_or_else(unreadable, message)
 }
 
 fn code_reply(body: &str) -> Result<(DeviceCode, Pending), Failure> {
-    #[derive(Deserialize)]
-    struct Reply {
-        device_code: String,
-        user_code: String,
-        verification_uri: String,
-        expires_in: u64,
-        interval: u64,
+    match (serde_json::from_str(body), serde_json::from_str(body)) {
+        (Ok(shown), Ok(pending)) => Ok((shown, pending)),
+        _ => Err(sign_in_error(body)),
     }
-    let reply: Reply = serde_json::from_str(body).map_err(|_| sign_in_error(body))?;
-    Ok((
-        DeviceCode {
-            user_code: reply.user_code,
-            verification_uri: reply.verification_uri,
-            expires_in: reply.expires_in,
-        },
-        Pending {
-            device_code: reply.device_code,
-            interval: reply.interval,
-        },
-    ))
 }
 
 fn poll_reply(body: &str) -> Result<Poll, Failure> {
-    #[derive(Deserialize)]
-    struct Reply {
-        access_token: Option<String>,
-        error: Option<String>,
-    }
-    let reply: Reply = serde_json::from_str(body).map_err(|_| unreadable())?;
+    let reply: SignInReply = serde_json::from_str(body).map_err(|_| unreadable())?;
     Ok(match (reply.access_token, reply.error.as_deref()) {
         (Some(token), _) => Poll::Token(token),
         (_, Some("authorization_pending")) => Poll::Waiting,
@@ -151,24 +124,6 @@ fn scopes(header: Option<&str>) -> Vec<String> {
         .filter(|scope| !scope.is_empty())
         .map(str::to_string)
         .collect()
-}
-
-fn repositories_reply(body: &str) -> Result<Vec<Repository>, Failure> {
-    #[derive(Deserialize)]
-    struct Listed {
-        full_name: String,
-        clone_url: String,
-        private: bool,
-    }
-    let listed: Vec<Listed> = serde_json::from_str(body).map_err(|_| unreadable())?;
-    Ok(listed
-        .into_iter()
-        .map(|listed| Repository {
-            full_name: listed.full_name,
-            clone_url: listed.clone_url,
-            private: listed.private,
-        })
-        .collect())
 }
 
 /// GitHub's reason for refusing an API request: its message, with its errors' details.
@@ -266,8 +221,7 @@ async fn user(token: &str) -> Result<Account, Failure> {
             .get("x-oauth-scopes")
             .and_then(|value| value.to_str().ok()),
     );
-    let body = response.text().await.map_err(|_| unreadable())?;
-    let user: User = serde_json::from_str(&body).map_err(|_| unreadable())?;
+    let user: User = response.json().await.map_err(|_| unreadable())?;
     Ok(Account {
         login: user.login,
         avatar: user.avatar_url,
@@ -302,13 +256,6 @@ impl GitHub {
             login: signed.account.login,
             token: signed.token,
         })
-    }
-
-    async fn token(&self) -> Result<String, Failure> {
-        self.signed()
-            .await
-            .map(|signed| signed.token)
-            .ok_or(Failure::SignIn)
     }
 
     /// Forgets the token on this computer. GitHub's endpoints for revoking it need the client secret, which WenPad
@@ -383,38 +330,28 @@ impl GitHub {
         *self.pending.lock().unwrap() = None;
     }
 
+    /// GitHub's answer to an API request with the sign-in's token.
+    async fn answer<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<T, Failure> {
+        let signed = self.signed().await.ok_or(Failure::SignIn)?;
+        let response = self.checked(api(&signed.token, request).await).await?;
+        response.json().await.map_err(|_| unreadable())
+    }
+
     /// The account's repositories, most recently pushed first, 100 to a page.
     pub async fn repositories(&self, page: u32) -> Result<Vec<Repository>, Failure> {
-        let token = self.token().await?;
-        let result = async {
-            let url = format!("{API}/user/repos?sort=pushed&per_page=100&page={page}");
-            let response = api(&token, client()?.get(url)).await?;
-            repositories_reply(&response.text().await.map_err(|_| unreadable())?)
-        }
-        .await;
-        self.checked(result).await
+        let url = format!("{API}/user/repos?sort=pushed&per_page=100&page={page}");
+        self.answer(client()?.get(url)).await
     }
 
     /// Creates a repository under the account; returns its HTTPS address.
     pub async fn create(&self, name: &str, private: bool) -> Result<String, Failure> {
-        #[derive(Deserialize)]
-        struct Created {
-            clone_url: String,
-        }
-        let token = self.token().await?;
-        let result = async {
-            let body = serde_json::json!({ "name": name, "private": private });
-            let response = api(
-                &token,
-                client()?.post(format!("{API}/user/repos")).json(&body),
-            )
-            .await?;
-            let body = response.text().await.map_err(|_| unreadable())?;
-            let created: Created = serde_json::from_str(&body).map_err(|_| unreadable())?;
-            Ok::<_, Failure>(created.clone_url)
-        }
-        .await;
-        self.checked(result).await
+        let body = serde_json::json!({ "name": name, "private": private });
+        let request = client()?.post(format!("{API}/user/repos")).json(&body);
+        let created: Repository = self.answer(request).await?;
+        Ok(created.clone_url)
     }
 }
 
@@ -517,6 +454,7 @@ mod store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn a_device_code_reply_gives_the_code_to_show() {
@@ -585,7 +523,10 @@ mod tests {
             clone_url: "https://github.com/octocat/Hello-World.git".into(),
             private: false,
         }];
-        assert_eq!(repositories_reply(listed).unwrap(), expected);
+        assert_eq!(
+            serde_json::from_str::<Vec<Repository>>(listed).unwrap(),
+            expected
+        );
         let taken = r#"{"message":"Repository creation failed.","errors":[{"resource":"Repository","code":"custom","field":"name","message":"name already exists on this account"}],"documentation_url":"https://docs.github.com/rest/repos/repos#create-a-repository-for-the-authenticated-user","status":"422"}"#;
         assert_eq!(
             reason(422, taken),
@@ -618,5 +559,26 @@ mod tests {
                 .status()
         });
         assert_eq!(status, 301);
+    }
+
+    #[test]
+    fn the_page_receives_the_code_to_show_and_the_repositories() {
+        let code = DeviceCode {
+            user_code: "WDJB-MJHT".into(),
+            verification_uri: "https://github.com/login/device".into(),
+            expires_in: 900,
+        };
+        let listed = Repository {
+            full_name: "octocat/Hello-World".into(),
+            clone_url: "https://github.com/octocat/Hello-World.git".into(),
+            private: false,
+        };
+        assert_eq!(
+            json!([code, listed]),
+            json!([
+                { "userCode": "WDJB-MJHT", "verificationUri": "https://github.com/login/device", "expiresIn": 900 },
+                { "fullName": "octocat/Hello-World", "cloneUrl": "https://github.com/octocat/Hello-World.git", "private": false }
+            ])
+        );
     }
 }

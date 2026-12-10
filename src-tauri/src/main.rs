@@ -2,16 +2,17 @@
 // file dialogs and file access.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod failure;
 mod git;
 mod github;
 mod webview;
 
-use git::Failure;
+use failure::{message, Failure};
 use github::GitHub;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use tauri::webview::NewWindowResponse;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -22,9 +23,21 @@ use tauri_plugin_opener::OpenerExt;
 #[derive(Default)]
 struct Opened(Mutex<Vec<String>>);
 
-/// Set when the writer cancels the clone under way.
+/// Set when the writer cancels the clone under way. Each clone has its own flag.
 #[derive(Default)]
-struct Cloning(AtomicBool);
+struct Cloning(Mutex<Arc<AtomicBool>>);
+
+impl Cloning {
+    fn start(&self) -> Arc<AtomicBool> {
+        let cancelled = Arc::default();
+        *self.0.lock().unwrap() = Arc::clone(&cancelled);
+        cancelled
+    }
+
+    fn cancel(&self) {
+        self.0.lock().unwrap().store(true, Ordering::SeqCst);
+    }
+}
 
 /// Files the system asked WenPad to open ("Open with"): the arguments after the program's own path.
 /// The page may read and write each one, as it may a file picked in a dialog, and takes them once it's
@@ -151,7 +164,7 @@ async fn with_login<T: Send + 'static>(
     let login = github.login().await;
     let result = tauri::async_runtime::spawn_blocking(move || work(login))
         .await
-        .map_err(|error| git::message(error.to_string()))?;
+        .map_err(|error| message(error.to_string()))?;
     github.checked(result).await
 }
 
@@ -165,12 +178,11 @@ async fn git_clone(
     progress: Channel<git::Step>,
 ) -> Result<git::Cloned, Failure> {
     git::check_address(&url)?;
-    let into = reach_in(&app, &folder).map_err(git::message)?;
-    app.state::<Cloning>().0.store(false, Ordering::SeqCst);
+    let into = reach_in(&app, &folder).map_err(message)?;
+    let cancelled = app.state::<Cloning>().start();
     with_login(&github, move |login| {
-        let cloning = app.state::<Cloning>();
         let mut shown = None;
-        git::clone(&url, &into, login.as_ref(), |step| {
+        git::clone(&url, &into, login.as_ref(), &cancelled, |step| {
             let percent = match step {
                 git::Step::Receiving { done, total } => (0, done * 100 / total.max(1)),
                 git::Step::Writing { done, total } => (1, done * 100 / total.max(1)),
@@ -179,7 +191,6 @@ async fn git_clone(
                 shown = Some(percent);
                 let _ = progress.send(step);
             }
-            !cloning.0.load(Ordering::SeqCst)
         })
     })
     .await
@@ -187,7 +198,7 @@ async fn git_clone(
 
 #[tauri::command]
 fn git_cancel_clone(cloning: tauri::State<Cloning>) {
-    cloning.0.store(true, Ordering::SeqCst);
+    cloning.cancel();
 }
 
 #[tauri::command(async)]
@@ -197,13 +208,13 @@ fn git_remote(app: tauri::AppHandle, repository: String) -> Result<git::RemoteSt
 
 #[tauri::command(async)]
 fn git_tracked(app: tauri::AppHandle, root: String, path: String) -> Result<bool, String> {
-    git::tracked(&repository_in(&app, &root)?, &path).map_err(text)
+    Ok(git::tracked(&repository_in(&app, &root)?, &path))
 }
 
 /// Refuses Publish before anything is committed, with the words Publish itself uses.
 #[tauri::command(async)]
 fn git_publishable(app: tauri::AppHandle, repository: String) -> Result<(), Failure> {
-    git::publishable(&repository_in(&app, &repository).map_err(git::message)?).map(|_| ())
+    git::publishable(&repository_in(&app, &repository).map_err(message)?).map(|_| ())
 }
 
 #[tauri::command]
@@ -213,7 +224,7 @@ async fn git_fetch(
     repository: String,
 ) -> Result<git::Fetched, Failure> {
     with_login(&github, move |login| {
-        let repo = repository_in(&app, &repository).map_err(git::message)?;
+        let repo = repository_in(&app, &repository).map_err(message)?;
         git::fetch(&repo, login.as_ref())
     })
     .await
@@ -229,7 +240,7 @@ async fn git_sync(
     author: Option<git::Author>,
 ) -> Result<git::Synced, Failure> {
     with_login(&github, move |login| {
-        let repo = repository_in(&app, &repository).map_err(git::message)?;
+        let repo = repository_in(&app, &repository).map_err(message)?;
         git::sync(
             &repo,
             fetched.as_deref(),
@@ -287,10 +298,10 @@ async fn github_publish(
     name: String,
     private: bool,
 ) -> Result<git::Synced, Failure> {
-    let branch = git::publishable(&repository_in(&app, &repository).map_err(git::message)?)?;
+    let branch = git::publishable(&repository_in(&app, &repository).map_err(message)?)?;
     let url = github.create(&name, private).await?;
     with_login(&github, move |login| {
-        let repo = repository_in(&app, &repository).map_err(git::message)?;
+        let repo = repository_in(&app, &repository).map_err(message)?;
         git::publish(&repo, &url, &branch, login.as_ref())
     })
     .await
@@ -390,8 +401,21 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::reach;
+    use super::{reach, Cloning};
     use std::path::Path;
+    use std::sync::atomic::Ordering;
+
+    #[test]
+    fn a_second_clone_leaves_the_first_cancelled() {
+        let cloning = Cloning::default();
+        let first = cloning.start();
+        cloning.cancel();
+        let second = cloning.start();
+        assert!(first.load(Ordering::SeqCst));
+        assert!(!second.load(Ordering::SeqCst));
+        cloning.cancel();
+        assert!(second.load(Ordering::SeqCst));
+    }
 
     #[test]
     fn git_commands_reach_only_folders_the_writer_opened() {
