@@ -5,8 +5,8 @@ import type { FolderSource } from '../../src/sources/folder';
 import { addFolder } from '../../src/sources/registry';
 import { DesktopDirectoryHandle } from '../../src/native/files';
 import { offerRepository } from '../../src/native/folder';
-import { useGit, type Git, type Outcome } from '../../src/native/git';
-import { buttonNamed, noticeText, openDialog, useDom, useGitHubStand } from './stand-ins';
+import type { Outcome } from '../../src/native/git';
+import { buttonNamed, folderPanel, noticeText, openDialog, useDom, useGitHubStand, useGitStand } from './stand-ins';
 
 vi.mock('../../src/app', () => ({ reshow: vi.fn(async () => {}) }));
 
@@ -19,15 +19,13 @@ beforeEach(async () => {
   outcome = { kind: 'committed', hooks: false, leftOut: [] };
   vi.mocked(reshow).mockClear();
   work = await addFolder(new DesktopDirectoryHandle('/work'));
-  panel = document.createElement('aside');
-  panel.innerHTML = '<div class="folder-header"><h2>Current Folder</h2></div>';
-  document.body.append(panel);
-  useGit({
+  panel = folderPanel();
+  useGitStand({
     repositories: async () => [],
-    init: async (folder: string, leaveOut: string[]) => { calls.push(['init', folder, leaveOut]); },
+    init: async (folder, leaveOut) => { calls.push(['init', folder, leaveOut]); },
     untracked: async () => ['notes.md', 'drafts/a.md'],
-    commit: async (root: string, paths: string[], message: string) => { calls.push(['commit', root, paths, message]); return outcome; },
-  } as unknown as Git);
+    commit: async (root, paths, message) => { calls.push(['commit', root, paths, message]); return outcome; },
+  });
 });
 const start = async () => {
   await vi.waitFor(() => expect(buttonNamed('Start a repository', panel)).toBeTruthy());
@@ -48,11 +46,11 @@ test("an empty folder starts at once, with nothing but git's folder", async () =
 });
 
 test('a folder that is a repository is offered no start; one holding a repository is', async () => {
-  useGit({ repositories: async () => [''] } as unknown as Git);
+  useGitStand();
   offerRepository(work, panel);
   await new Promise(resolve => setTimeout(resolve));
   expect(panel.querySelector('.repository-section')).toBeNull();
-  useGit({ repositories: async () => ['notes'] } as unknown as Git);
+  useGitStand({ repositories: async () => ['notes'] });
   offerRepository(work, panel);
   await vi.waitFor(() => expect(buttonNamed('Start a repository', panel)).toBeTruthy());
 });

@@ -1,27 +1,29 @@
 // @vitest-environment jsdom
-import { Plugin } from 'prosemirror-state';
+import { Plugin, type EditorState, type PluginSpec, type Transaction } from 'prosemirror-state';
 import { Fragment, Slice } from 'prosemirror-model';
 import type MarkdownEditor from '@/markdown-editor';
 import { mount } from './mount';
+
+/** Has the view append fn's transaction to each one marked 'append'. */
+function appendTransaction(t: ReturnType<typeof mount>, fn: (state: EditorState) => Transaction, spec: PluginSpec<unknown> = {}) {
+  const { view } = t.markdown;
+  view.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, new Plugin({
+    ...spec,
+    appendTransaction: (trs, _old, state) => (trs.some(tr => tr.getMeta('append')) ? fn(state) : null),
+  })] }));
+  return view;
+}
+
 it('accepted separated and appended source changes preserve mixed-newline interior; highlights and rejection do not revise', () => {
   const t = mount('A\r\nunchanged\ninterior\r\nZ');
-  const v = t.markdown.view;
-  const plugin = new Plugin({
-    appendTransaction(trs, old, state) {
-      if (trs.some((tr) => tr.getMeta('append-end')))
-        return state.tr.insertText('!', state.doc.content.size - 1);
-      return null;
-    },
-    filterTransaction(tr) {
-      return !tr.getMeta('reject');
-    },
+  const v = appendTransaction(t, state => state.tr.insertText('!', state.doc.content.size - 1), {
+    filterTransaction: tr => !tr.getMeta('reject'),
   });
-  v.updateState(v.state.reconfigure({ plugins: [...v.state.plugins, plugin] }));
   v.dispatch(
     v.state.tr
       .insertText('B', 2)
       .insertText('Y', v.state.doc.content.size)
-      .setMeta('append-end', true)
+      .setMeta('append', true)
   );
   expect(t.session.current.source).toBe('AB\r\nunchanged\ninterior\r\nZY!');
   expect(t.session.current.revision).toBe(1);
@@ -63,12 +65,7 @@ it('Preview rejects direct and appended model mutations without source or histor
   const t = mount('original');
   // Visit Edit first so the hidden Markdown view holds the source while Preview shows.
   t.controller.setMode('preview');
-  const view = t.markdown.view;
-  view.updateState(view.state.reconfigure({ plugins: [...view.state.plugins, new Plugin({
-    appendTransaction(trs, old, state) {
-      return trs.some(tr => tr.getMeta('append')) ? state.tr.insertText('!', 1) : null;
-    },
-  })] }));
+  const view = appendTransaction(t, state => state.tr.insertText('!', 1));
   view.dispatch(view.state.tr.insertText('bad', 1));
   view.dispatch(view.state.tr.setMeta('append', true));
   expect(view.state.doc.textContent).toBe('original');
@@ -205,23 +202,9 @@ it.each([
 );
 it('appended replacement deletes the intended repeated line with one exact source revision', () => {
   const t = mount('A\r\nA\nB');
-  const v = t.markdown.view;
-  v.updateState(
-    v.state.reconfigure({
-      plugins: [
-        ...v.state.plugins,
-        new Plugin({
-          appendTransaction(trs, old, state) {
-            return trs.some((tr) => tr.getMeta('remove-first'))
-              ? state.tr.delete(0, 3)
-              : null;
-          },
-        }),
-      ],
-    })
-  );
+  const v = appendTransaction(t, state => state.tr.delete(0, 3));
   v.dispatch(
-    v.state.tr.insertText('!', v.state.doc.content.size - 1).setMeta('remove-first', true)
+    v.state.tr.insertText('!', v.state.doc.content.size - 1).setMeta('append', true)
   );
   expect(t.session.current).toEqual({ source: 'A\nB!', revision: 1 });
   t.controller.execute('undo');
@@ -269,26 +252,10 @@ it.each(['remove', 'insert'] as const)(
   'appended whole-paragraph %s retains final batch separators',
   (operation) => {
     const t = mount('A\r\nB');
-    const v = t.markdown.view;
-    v.updateState(
-      v.state.reconfigure({
-        plugins: [
-          ...v.state.plugins,
-          new Plugin({
-            appendTransaction(trs, old, state) {
-              if (!trs.some((tr) => tr.getMeta('boundary-append'))) return null;
-              return operation === 'remove'
-                ? state.tr.delete(4, state.doc.content.size)
-                : state.tr.insert(
-                    state.doc.content.size,
-                    state.schema.nodes.paragraph.create(null, state.schema.text('C'))
-                  );
-            },
-          }),
-        ],
-      })
-    );
-    v.dispatch(v.state.tr.insertText('!', 2).setMeta('boundary-append', true));
+    const v = appendTransaction(t, state => operation === 'remove'
+      ? state.tr.delete(4, state.doc.content.size)
+      : state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create(null, state.schema.text('C'))));
+    v.dispatch(v.state.tr.insertText('!', 2).setMeta('append', true));
     const expected = operation === 'remove' ? 'A!' : 'A!\r\nB\r\nC';
     expect(t.session.current).toEqual({ source: expected, revision: 1 });
     t.controller.setMode('preview');

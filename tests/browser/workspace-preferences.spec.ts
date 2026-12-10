@@ -11,6 +11,8 @@ import {
   setMode,
   source,
   sourceSelection,
+  menu,
+  openMenu,
 } from './kit';
 
 async function openPreferences(page: Page) {
@@ -27,10 +29,7 @@ test('toolbar choices retain hidden-group choices, Find and menu access, persist
   for (const id of ['undo', 'bold', 'italic', 'strike', 'code', 'ins', 'sup', 'sub', 'mark'])
     await expect(page.locator('[data-command="' + id + '"]')).toBeVisible();
   await expect(page.locator('#find-file')).toBeVisible();
-  await page.locator('.menus > details > summary').filter({ hasText: /^View$/ }).click();
-  await page.locator('.submenu > summary').filter({ hasText: /^Toolbar$/ }).click();
-  await page.locator('.submenu > summary').filter({ hasText: /^Text formatting$/ }).click();
-  await page.locator('.menus').getByRole('button', { name: 'Bold', exact: true }).click();
+  await menu(page, 'View', 'Toolbar', 'Text formatting', 'Bold');
   await expect(page.locator('[data-command=bold]')).toBeHidden();
   await command(page, 'Show Text formatting');
   await expect(page.locator('[data-toolbar-group=text]')).toBeHidden();
@@ -39,7 +38,16 @@ test('toolbar choices retain hidden-group choices, Find and menu access, persist
   await expect(page.locator('[data-command=bold]')).toBeHidden();
   await command(page, 'Find in current file');
   await expect(page.locator('#find-file')).toBeHidden();
-  await expect.poll(async () => (await savedPreferences(page)).toolbarItems?.find).toBe(false);
+  await command(page, 'Show Indentation');
+  await expect(page.locator('[data-command=indent]')).toBeHidden();
+  await command(page, 'Inline code', 'Inline code View Toolbar');
+  await expect(page.locator('[data-command=code]')).toBeHidden();
+  await command(page, 'Inline code', 'Inline code View Toolbar');
+  await expect(page.locator('[data-command=code]')).toBeVisible();
+  await expect.poll(async () => {
+    const { toolbarItems, toolbarGroups } = await savedPreferences(page);
+    return [toolbarItems?.find, toolbarItems?.code, toolbarGroups?.indentation, toolbarGroups?.text];
+  }).toEqual([false, true, false, true]);
   await editor(page).click();
   await editor(page).pressSequentially('alpha');
   await editor(page).press('ControlOrMeta+a');
@@ -51,12 +59,14 @@ test('toolbar choices retain hidden-group choices, Find and menu access, persist
   await expect(editor(page)).toBeVisible();
   await expect(page.locator('[data-command=bold]')).toBeHidden();
   await expect(page.locator('#find-file')).toBeHidden();
+  await expect(page.locator('[data-command=indent]')).toBeHidden();
+  for (const id of ['italic', 'code']) await expect(page.locator(`[data-command=${id}]`)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await command(page, 'Reset toolbar');
-  await expect(page.locator('[data-command=bold]')).toBeVisible();
+  for (const id of ['bold', 'indent']) await expect(page.locator(`[data-command=${id}]`)).toBeVisible();
   await expect(page.locator('#find-file')).toBeVisible();
   await page.locator('#find-file').click();
   await expect(page.getByRole('searchbox', { name: 'Find in current document' })).toBeVisible();
@@ -124,7 +134,7 @@ test('substitution settings leave existing selected text unchanged and expose no
   await expect
     .poll(() => sourceSelection(page))
     .toEqual({ anchor: 1, head: original.length - 4 });
-  await page.locator('.menus > details > summary').filter({ hasText: /^Tools$/ }).click();
+  await openMenu(page, 'Tools');
   await expect(
     page.locator('.menus').getByRole('button', { name: /Apply substitutions/ }),
   ).toHaveCount(0);
@@ -174,7 +184,7 @@ test('typing preferences, list-only Enter and remembered category spellcheck upd
   await typeAtEnd('- item');
   await editor(page).press('Enter');
   expect(await source(page)).toBe('- item\n');
-  await page.locator('.menus > details > summary').filter({ hasText: /^Tools$/ }).click();
+  await openMenu(page, 'Tools');
   await expect(
     page.locator('.menus').getByRole('button', { name: 'Spellcheck', exact: true }),
   ).toHaveCount(0);

@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest';
 import { reshow, unsavedFiles } from '../../src/app';
-import type { OpenDocument } from '../../src/documents/open-document';
 import type { FolderSource } from '../../src/sources/folder';
 import { addFolder } from '../../src/sources/registry';
 import { DesktopDirectoryHandle } from '../../src/native/files';
-import { useGit, type Git } from '../../src/native/git';
 import { repoOfFolder } from '../../src/native/repositories';
 import { committed, useDialogs } from '../../src/native/save';
 import { githubStatus, sync, syncCommand, syncInFolder } from '../../src/native/sync';
-import { buttonNamed, noticeText, openDialog, useDom, useGitHubStand } from './stand-ins';
+import { buttonNamed, field, folderPanel, noticeText, openDialog, openDocument, useDom, useGitHubStand, useGitStand } from './stand-ins';
 
 vi.mock('../../src/app', () => ({
   unsavedFiles: vi.fn(() => []),
@@ -19,22 +17,14 @@ vi.mock('../../src/app', () => ({
 }));
 
 let work: FolderSource;
-const doc = (path: string) => ({
-  title: path, session: { id: path, identity: { kind: 'source', sourceId: work.id, path }, current: { source: 'new', revision: 1 } },
-  localBaseline: { source: 'old', revision: 0 },
-}) as unknown as OpenDocument;
-const field = (label: string) =>
-  [...openDialog()!.querySelectorAll('label')].find(item => item.textContent?.startsWith(label))!.querySelector('input')!;
+const doc = (path: string) => openDocument(work.id, path);
 
 beforeEach(async () => {
   useDom();
   vi.mocked(unsavedFiles).mockReturnValue([]);
   vi.mocked(reshow).mockClear();
   work = await addFolder(new DesktopDirectoryHandle('/work'));
-  useGit({
-    repositories: async (folder: string) => (folder === '/work' ? [''] : []),
-    commit: async () => ({ kind: 'committed', hooks: false, leftOut: [] }),
-  } as unknown as Git);
+  useGitStand();
 });
 
 const onGitHub = (unsent: string[]) => ({ remotes: true, url: 'https://github.com/owner/work.git', github: true, unsent });
@@ -43,7 +33,7 @@ const commit = () => { for (const listener of [...committed]) void listener(); }
 test("the footer says whether the file is on GitHub, and nothing for a file git doesn't track or a repository elsewhere", async () => {
   const stand = useGitHubStand({ remote: vi.fn(async () => onGitHub(['notes.md'])) });
   const tracked = vi.fn(async () => true);
-  useGit({ repositories: async (folder: string) => (folder === '/work' ? [''] : []), tracked } as unknown as Git);
+  useGitStand({ tracked });
   // The workspace draws its footer before it joins the page.
   const footer = document.createElement('div');
   githubStatus(doc('notes.md'), footer);
@@ -66,9 +56,7 @@ test("the footer says whether the file is on GitHub, and nothing for a file git 
 
 test("the Folder panel's Repository section counts the edited files not yet on GitHub over Sync, following commits", async () => {
   const stand = useGitHubStand({ remote: vi.fn(async () => onGitHub(['a.md', 'b.md', 'c.md'])) });
-  const panel = document.createElement('aside');
-  panel.innerHTML = '<div class="folder-header"><h2>Current Folder</h2></div>';
-  document.body.append(panel);
+  const panel = folderPanel();
   syncInFolder(work, panel);
   const count = () => panel.querySelector('.unsent-count')?.textContent;
   await vi.waitFor(() => expect(count()).toBe('3 edited files not on GitHub yet'));
@@ -185,9 +173,7 @@ test('Publish has a cloud in the Folder panel and in File, and says there is not
       throw { kind: 'message', message: "There's nothing to publish yet: save a file in this repository first." };
     }),
   });
-  const panel = document.createElement('aside');
-  panel.innerHTML = '<div class="folder-header"><h2>Current Folder</h2></div>';
-  document.body.append(panel);
+  const panel = folderPanel();
   syncInFolder(work, panel);
   await vi.waitFor(() => expect(buttonNamed('Publish to GitHub', panel)).toBeTruthy());
   expect(panel.querySelector('.repository-section p')!.textContent).toBe("This repository isn't on GitHub yet.");

@@ -1,7 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { FileHandle } from '../../src/sources/handle';
 import type { DraftRecord } from '../../src/documents/drafts';
-import { fakeDirectory } from './fake-directory';
+import { DesktopDirectoryHandle, DesktopFileHandle } from '../../src/native/files';
 
 /** IndexedDB stand-in: each store holds rows by id. */
 const memory = vi.hoisted(() => {
@@ -42,35 +41,29 @@ beforeEach(async () => {
   drafts = await import('../../src/documents/drafts');
 });
 
-const fileIn = async (folder: ReturnType<typeof fakeDirectory>, path: string): Promise<FileHandle> => {
-  const parts = path.split('/'), name = parts.pop()!;
-  let directory = folder.handle;
-  for (const part of parts) directory = await directory.getDirectoryHandle(part);
-  return directory.getFileHandle(name);
-};
+const project = () => new DesktopDirectoryHandle('C:\\project');
+const fileAt = (path: string) => new DesktopFileHandle('C:\\' + path);
 
 test('folderHolding finds a file in a remembered folder and names its path there', async () => {
-  const project = fakeDirectory('project', { 'docs/a.md': 'A' });
-  const folder = await registry.addFolder(project.handle);
-  const held = await registry.folderHolding(await fileIn(project, 'docs/a.md'));
+  const folder = await registry.addFolder(project());
+  const held = await registry.folderHolding(fileAt('project\\docs\\a.md'));
   expect(held?.source).toBe(folder);
   expect(held?.path).toBe('docs/a.md');
 });
 test('folderHolding makes a folder remembered from an earlier visit live, and only when it holds the file', async () => {
-  const project = fakeDirectory('project', { 'a.md': 'A' });
-  memory.stores.set('sources', new Map([['folder-1', { id: 'folder-1', kind: 'folder', label: 'project', locator: project.handle, lastOpened: 1 }]]));
+  memory.stores.set('sources', new Map([['folder-1', { id: 'folder-1', kind: 'folder', label: 'project', locator: project(), lastOpened: 1 }]]));
   await registry.loadSources();
   const inFolder = { kind: 'source', sourceId: 'folder-1', path: 'a.md' } as const;
   expect(registry.sourceFor(inFolder)).toBeUndefined();
-  expect(await registry.folderHolding(await fileIn(fakeDirectory('other', { 'a.md': 'A' }), 'a.md'))).toBeNull();
+  expect(await registry.folderHolding(fileAt('other\\a.md'))).toBeNull();
   expect(registry.sourceFor(inFolder)).toBeUndefined();
-  const held = await registry.folderHolding(await fileIn(project, 'a.md'));
+  const held = await registry.folderHolding(fileAt('project\\a.md'));
   expect(held?.source.id).toBe('folder-1');
   expect(registry.sourceFor(inFolder)).toBe(held?.source);
 });
 test('folderHolding is null for a file outside every remembered folder', async () => {
-  await registry.addFolder(fakeDirectory('project', { 'a.md': 'A' }).handle);
-  expect(await registry.folderHolding(await fileIn(fakeDirectory('elsewhere', { 'a.md': 'A' }), 'a.md'))).toBeNull();
+  await registry.addFolder(project());
+  expect(await registry.folderHolding(fileAt('elsewhere\\a.md'))).toBeNull();
 });
 
 const stored = (id: string, sourceId: string, path: string): DraftRecord => ({
@@ -94,7 +87,7 @@ test('moveDraft can point a stored draft at a path in another source, and keeps 
 test('Home lists the three folders opened most recently, less any taken off it until they are opened again', async () => {
   const folders = [];
   for (const name of ['a', 'b', 'c', 'd']) {
-    folders.push(await registry.addFolder(fakeDirectory(name, {}).handle));
+    folders.push(await registry.addFolder(new DesktopDirectoryHandle('C:\\' + name)));
     await new Promise(resolve => setTimeout(resolve, 2));
   }
   expect(registry.homeFolders().map(row => row.label)).toEqual(['d', 'c', 'b']);

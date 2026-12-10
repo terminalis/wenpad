@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { command, editor, findField, findMessage, findOption, holdModule, openText, readable, offerFile } from './kit';
+import { command, editor, findField, findMessage, findOption, holdModule, openText, readable, offerFile, renameTo } from './kit';
 async function open(page: Page, source: string, mode = 'Edit') {
   await openText(page, source, 'find.md', { timeout: 30000 });
   if (mode === 'Preview') await page.getByRole('button', { name: 'Preview', exact: true }).click();
@@ -206,10 +206,8 @@ test('Find in Preview stays on the right text after a rename changes the file ty
   await findField(page).fill('alpha');
   await expect(page.locator('.find-bar output')).toHaveText('1 of 2');
   await command(page, 'Rename…');
-  const rename = page.getByRole('dialog', { name: 'Rename file' });
-  await rename.getByLabel('File name').fill('find.txt');
-  await rename.getByRole('button', { name: 'Rename', exact: true }).click();
-  await expect(rename).toHaveCount(0);
+  await renameTo(page, 'find.txt');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await findField(page).press('Enter');
   await expect(page.locator('.find-bar output')).toHaveText('2 of 2');
   await expect(page.locator('mark[data-find]')).toHaveText(['alpha', 'alpha']);

@@ -24,6 +24,16 @@ it('the desktop app and the website import only shared code and their own', () =
     .map(target => `${show(file)} imports ${show(target)}`));
   expect(crossings).toEqual([]);
 });
+it('documents and sources import no interface code, and the editor no screen or app code', () => {
+  const app = ['screens', 'app', 'open-documents', 'saving'];
+  const barred: Record<string, string[]> = { documents: ['ui', ...app], sources: ['ui', ...app], editor: app };
+  const crossings = Object.entries(barred).flatMap(([folder, names]) =>
+    files.filter(within(join(src, folder))).flatMap(file => specifiers(file).filter(s => s.startsWith('.'))
+      .map(s => resolve(dirname(file), s))
+      .filter(target => names.some(name => within(join(src, name))(target)))
+      .map(target => `${show(file)} imports ${show(target)}`)));
+  expect(crossings).toEqual([]);
+});
 it('only the desktop app imports Tauri', () => {
   const tauri = files.filter(file => !inNative(file) && specifiers(file).some(s => s.startsWith('@tauri-apps/')));
   expect(tauri.map(show)).toEqual([]);

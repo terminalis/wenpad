@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { noSidewaysScroll } from './kit';
+import { noSidewaysScroll, recordCopies } from './kit';
 
 const flatpakref = 'https://terminalis.github.io/packages/flatpak/wenpad.flatpakref';
 const chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';
@@ -90,14 +90,10 @@ test("the cards' buttons sit level side by side, and at each card's foot when st
 });
 
 test('Copy command copies the Flatpak command and says so', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: async (text: string) => { (window as any).copied = text; } },
-    });
-  });
   await page.goto('/install/');
+  const copied = await recordCopies(page);
   await page.getByRole('button', { name: 'Copy command', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (window as any).copied)).toBe(`flatpak install --user ${flatpakref}`);
+  await expect.poll(copied).toBe(`flatpak install --user ${flatpakref}`);
   await expect(page.locator('.install-status')).toHaveText('Command copied.');
 });
 

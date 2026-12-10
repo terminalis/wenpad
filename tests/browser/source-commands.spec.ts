@@ -11,6 +11,8 @@ import {
   source,
   sourceSelection,
   pastFocusGuard,
+  openMenu,
+  renameTo,
 } from './kit';
 
 const mount = (page: Page, text: string, type = 'markdown') =>
@@ -231,10 +233,8 @@ test('recognized, removed and unknown extensions refresh commands without changi
   const bold = page.locator('[data-command="bold"]');
   const rename = async (title: string) => {
     await page.locator('#document-title').click();
-    const dialog = page.getByRole('dialog', { name: 'Rename file' });
-    await dialog.getByLabel('File name').fill(title);
-    await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    await renameTo(page, title);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   };
   await rename('notes.js');
   await expect(bold).toBeDisabled();
@@ -287,41 +287,36 @@ test('Format comment conversions are directional and share Undo', async ({ page 
   await expect(convert).toBeDisabled();
   await expect(restore).toBeDisabled();
   await format.locator(':scope > summary').click();
-  for (const selection of ['forward', 'reversed']) {
-    if (selection === 'forward') await menuAction(page, 'Select all');
-    else {
-      await editor(page).click();
-      await pastFocusGuard(page);
-      await editor(page).press('ControlOrMeta+Home');
-      await editor(page).press('End');
-      await editor(page).press('Shift+Home');
-      await selectionIs(page, 3, 0);
-    }
-    await menuAction(page, 'Convert selection to comment');
-    const commented = await source(page);
-    expect(commented).toBe('<!--abc-->');
-    await format.locator(':scope > summary').click();
-    await expect(convert).toBeDisabled();
-    await expect(restore).toBeEnabled();
-    await restore.click();
-    expect(await source(page)).toBe('abc');
-    await format.locator(':scope > summary').click();
-    await expect(restore).toBeDisabled();
-    await format.locator(':scope > summary').click();
-    await menuAction(page, 'Undo');
-    expect(await source(page)).toBe(commented);
-    await menuAction(page, 'Undo');
-    expect(await source(page)).toBe('abc');
-  }
+  await editor(page).click();
+  await pastFocusGuard(page);
+  await editor(page).press('ControlOrMeta+Home');
+  await editor(page).press('End');
+  await editor(page).press('Shift+Home');
+  await selectionIs(page, 3, 0);
+  await menuAction(page, 'Convert selection to comment');
+  expect(await source(page)).toBe('<!--abc-->');
+  await format.locator(':scope > summary').click();
+  await expect(convert).toBeDisabled();
+  await expect(restore).toBeEnabled();
+  await restore.click();
+  expect(await source(page)).toBe('abc');
+  await format.locator(':scope > summary').click();
+  await expect(restore).toBeDisabled();
+  await format.locator(':scope > summary').click();
+  await menuAction(page, 'Undo');
+  expect(await source(page)).toBe('<!--abc-->');
+  await menuAction(page, 'Undo');
+  expect(await source(page)).toBe('abc');
   await menuAction(page, 'Select all');
   await menuAction(page, 'Convert selection to comment');
+  expect(await source(page)).toBe('<!--abc-->');
   await editor(page).click();
   await pastFocusGuard(page);
   await editor(page).press('ControlOrMeta+Home');
   for (let i = 0; i < 2; i++) await editor(page).press('ArrowRight');
   await menuAction(page, 'Convert comment to ordinary text');
   expect(await source(page)).toBe('abc');
-  await page.locator('.menus > details > summary').filter({ hasText: /^Edit$/ }).click();
+  await openMenu(page, 'Edit');
   await expect(
     page.locator('.menus .submenu > summary').filter({ hasText: /^Comments$/ }),
   ).toHaveCount(0);

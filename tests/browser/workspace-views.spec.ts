@@ -19,6 +19,7 @@ import {
   setMode,
   snapshot,
   source,
+  recordCopies,
 } from './kit';
 
 const mount = (page: Page, source: string, type = 'markdown') =>
@@ -116,21 +117,10 @@ test('Diff Find, Select all and Copy target displayed old/new text; all mutation
   await page.getByRole('button', { name: 'Close find' }).click();
   await readable(page).focus();
   await readable(page).press('ControlOrMeta+a');
-  const copied = await page.evaluate(async () => {
-    let copied = '';
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: async (text: string) => {
-          copied = text;
-        },
-      },
-    });
-    await (window as any).fixture.controller.clipboard('copy');
-    return copied;
-  });
-  expect(copied).toContain('old');
-  expect(copied).toContain('new');
+  const copied = await recordCopies(page);
+  await page.evaluate(() => (window as any).fixture.controller.clipboard('copy'));
+  expect(await copied()).toContain('old');
+  expect(await copied()).toContain('new');
   const before = await snapshot(page);
   await readable(page).press('Backspace');
   await readable(page).press('ControlOrMeta+b');

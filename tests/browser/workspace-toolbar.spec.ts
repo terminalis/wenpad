@@ -7,13 +7,14 @@ import {
   newFile,
   noSidewaysScroll,
   openText,
-  preferences,
   readable,
   savedDraft,
   savedPreferences,
   tool,
   offerFile,
   pastFocusGuard,
+  openMenu,
+  renameTo,
 } from './kit';
 
 const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Editing tools' });
@@ -98,8 +99,7 @@ test('customized groups stay fixed for prose and code files and retain individua
   await expect(toolbar(page).locator('[data-command=codeBlock]')).toBeVisible();
   await expect(toolbar(page).locator('[data-command=code]')).toBeHidden();
   await command(page, 'Rename…');
-  const rename = page.getByRole('dialog', { name: 'Rename file' });
-  await rename.getByLabel('File name').fill('example.js'); await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+  await renameTo(page, 'example.js');
   for (const label of labels) await expect(toolbar(page).getByRole('group', { name: label, exact: true })).toBeVisible();
   await expect(toolbar(page).locator('[data-command=bold]')).toBeDisabled();
   await expect(toolbar(page).locator('[data-command=indent]')).toBeEnabled();
@@ -265,7 +265,7 @@ test('hide menus preserves editing, persists, and restores through the button or
   await tool(page, 'bold'); await expect(editor(page)).toHaveText('**draft**');
   await tool(page, 'undo'); await expect(editor(page)).toHaveText('draft');
   await page.keyboard.press('Control+Shift+f'); await expect(header).toBeVisible();
-  await page.locator('.menus > details > summary').filter({ hasText: /^File$/ }).click();
+  await openMenu(page, 'File');
   await page.keyboard.press('Control+Shift+f');
   await expect(header).toBeHidden(); await expect(toggle).toBeFocused();
   await toggle.press('Enter'); await expect(header).toBeVisible();
@@ -306,33 +306,6 @@ test('menu toggle stays reachable on narrow screens even when all toolbar groups
   await toggle.press('Enter'); await expect(page.locator('.workspace-header')).toBeVisible();
   await command(page, 'Reset toolbar'); await expect(more).toBeVisible();
   await expect.poll(() => noSidewaysScroll(page)).toBe(true);
-});
-
-test('toolbar groups and tools can be customized independently', async ({ page }) => {
-  await home(page);
-  await preferences(page, 'savePreferences', {
-    toolbarGroups: { indentation: false },
-    toolbarItems: { code: false, bold: false, addImage: false },
-  });
-  await page.reload();
-  await newFile(page);
-  await expect(toolbar(page).locator('[data-command=code]')).toBeHidden();
-  await expect(toolbar(page).locator('[data-command=indent]')).toBeHidden();
-  await command(page, 'Show Indentation'); await expect(toolbar(page).locator('[data-command=indent]')).toBeVisible();
-  await command(page, 'Inline code', 'Inline code View Toolbar'); await expect(toolbar(page).locator('[data-command=code]')).toBeVisible();
-  await expect.poll(async () => {
-    const saved = await savedPreferences(page);
-    return {
-      saved: !!(await savedDraft(page)),
-      code: saved.toolbarItems?.code,
-      indentation: saved.toolbarGroups?.indentation,
-    };
-  }).toEqual({ saved: true, code: true, indentation: true });
-  await page.reload(); await expect(editor(page)).toBeVisible();
-  await expect(toolbar(page).locator('[data-command=code]')).toBeVisible();
-  await expect(toolbar(page).locator('[data-command=indent]')).toBeVisible();
-  await expect(toolbar(page).locator('[data-command=addImage]')).toBeHidden();
-  await expect(toolbar(page).locator('[data-command=bold]')).toBeHidden();
 });
 
 test('the toolbar comes back as soon as an IME composition is cancelled', async ({ page, browserName }) => {

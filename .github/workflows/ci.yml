@@ -1,6 +1,6 @@
 # Checks every pull request before review: formatting, the Rust test suite
-# and the browser tests. release.yml runs it too, so a release reruns exactly
-# what pull requests passed.
+# and the browser tests. release.yml runs it too, so a release repeats these
+# checks.
 #
 # `check` runs on ubuntu-22.04 with the Tauri Linux prerequisites. It uses the
 # runner's preinstalled stable Rust, which includes rustfmt. The Flatpak
@@ -12,7 +12,8 @@
 #
 # `browser` runs the Playwright suite in Chromium and WebKit.
 #
-# The typecheck, unit tests and website build run in deploy.yml.
+# The typecheck, unit tests and website build run only in deploy.yml, on pull
+# requests and on main, so a release does not repeat them.
 
 name: ci
 
