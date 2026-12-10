@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest';
 import { reshow, unsavedFiles } from '../../src/app';
-import type { OpenDocument } from '../../src/screens/workspace';
+import type { OpenDocument } from '../../src/documents/open-document';
 import type { FolderSource } from '../../src/sources/folder';
 import { addFolder } from '../../src/sources/registry';
 import { DesktopDirectoryHandle } from '../../src/native/files';

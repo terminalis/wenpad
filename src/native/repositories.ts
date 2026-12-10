@@ -2,7 +2,7 @@
 import { FolderSource } from '../sources/folder';
 import { sourceFor } from '../sources/registry';
 import type { FileSource } from '../sources/types';
-import type { OpenDocument } from '../screens/workspace';
+import type { OpenDocument } from '../documents/open-document';
 import type { DesktopDirectoryHandle } from './files';
 import { git } from './git';
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { OpenDocument } from '../../src/screens/workspace';
+import type { OpenDocument } from '../../src/documents/open-document';
 import { addFolder } from '../../src/sources/registry';
 import { DesktopDirectoryHandle } from '../../src/native/files';
 import { useGit, type Git, type LogEntry } from '../../src/native/git';

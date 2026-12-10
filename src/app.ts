@@ -2,7 +2,8 @@ import './style.css';
 import { DevicePreferences } from './preferences';
 import { readRoute, writeRoute, type Route } from './router';
 import { focusTargets, home } from './screens/home';
-import type { OpenDocument, Workspace } from './screens/workspace';
+import type { Workspace } from './screens/workspace';
+import type { DiskText, OpenDocument } from './documents/open-document';
 import { DocumentSession } from './documents/session';
 import {
   DraftAutosave, deleteDraft, deleteDraftsAt, findDraft, listRecent, loadDraft, moveDraft, saveDraft, updateDraft,
@@ -377,7 +378,7 @@ async function openRecentFolder(id: string) {
 /** Reads a source file into an open document. A document still open in memory, or a stored draft, is
  * checked against the disk the same way. Returns the document, or the reason it couldn't open. */
 async function load(source: FileSource, path: string): Promise<OpenDocument | string> {
-  let disk: Disk;
+  let disk: DiskText;
   try {
     disk = await readDisk(source, path);
   } catch (error) {
@@ -407,8 +408,7 @@ async function openPath(source: FileSource, path: string, section = ''): Promise
   navigate({ screen: 'editor', id: doc.session.id }, true, section);
   return null;
 }
-type Disk = { source: string; version: string };
-async function readDisk(source: FileSource, path: string): Promise<Disk> {
+async function readDisk(source: FileSource, path: string): Promise<DiskText> {
   const read = await source.read(path), name = basename(path);
   let text: string | null = null;
   try { text = decodeSource(read.bytes); } catch {}
@@ -418,13 +418,13 @@ async function readDisk(source: FileSource, path: string): Promise<Disk> {
   return { source: text, version: read.version };
 }
 /** Takes the file on disk as the saved version; `replace` also puts its text in the document. */
-async function adopt(doc: OpenDocument, disk: Disk, replace: boolean) {
+async function adopt(doc: OpenDocument, disk: DiskText, replace: boolean) {
   if (replace) doc.session.applyWriteSource(disk.source, 'replace', doc.session.bookmark);
   const { source, version } = disk, { revision } = doc.session.current;
   await doc.autosave.updateMetadata({ localBaseline: { source, revision, version } });
 }
 /** A draft without unsaved changes follows the disk quietly (undoable); an edited one gets the banner. */
-async function reconcile(doc: OpenDocument, disk: Disk) {
+async function reconcile(doc: OpenDocument, disk: DiskText) {
   doc.diskChange = undefined;
   if (doc.localBaseline?.version === disk.version) return;
   if (doc.localBaseline?.source === doc.session.current.source) await adopt(doc, disk, true);

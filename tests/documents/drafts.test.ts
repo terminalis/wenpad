@@ -1,12 +1,13 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   DraftAutosave,
-  type SaveResult,
+  type DraftWrite,
   type DraftRecord,
 } from '../../src/documents/drafts';
 import { DocumentSession } from '../../src/documents/session';
 import { decodeSource } from '../../src/editor/source-projection';
-import { locationText, recentFolder, saveState } from '../../src/documents/save-state';
+import { saveState } from '../../src/documents/save-state';
+import { locationText, recentFolder } from '../../src/sources/info';
 afterEach(() => vi.useRealTimers());
 const edit = (s: DocumentSession, text: string) =>
   s.applyWriteSource(text, 'typing', s.bookmark);
@@ -23,7 +24,7 @@ test('revision 4 acknowledgement cannot mark revision 5 saved; pending writes co
   const pending: {
     record: DraftRecord;
     expected: number;
-    done: (r: SaveResult) => void;
+    done: (r: DraftWrite) => void;
   }[] = [];
   const a = new DraftAutosave(
     s,

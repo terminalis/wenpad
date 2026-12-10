@@ -20,7 +20,8 @@ import { Fragment, Slice, type Node as PMNode } from 'prosemirror-model';
 import {
   AllSelection, Plugin, TextSelection, Selection, type EditorState, type Transaction,
 } from 'prosemirror-state';
-import type { Bookmark, DocumentSession, EditKind, Mode, SourceVersion } from '../documents/types';
+import type { DocumentSession } from '../documents/session';
+import type { Bookmark, EditKind, Mode, SourceVersion } from '../documents/types';
 import {
   createProjection, markdownNodes, bounds, newlineStyle, splice, textEdit, markdownOffset,
 } from './source-projection';

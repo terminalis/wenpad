@@ -12,17 +12,18 @@ import { openPreferences } from '../ui/preferences-dialog';
 import { keysFor, pressed, shortcutHint, shortcuts } from '../ui/shortcuts';
 import { EditorControls } from '../ui/toolbar/controls';
 import { documentZoom, toolbarGroups, toolbarLabel } from '../ui/toolbar/toolbar';
-import type { DocumentSession } from '../documents/session';
-import type { DraftAutosave, DraftStatus } from '../documents/drafts';
+import type { DraftStatus } from '../documents/drafts';
+import type { OpenDocument } from '../documents/open-document';
 import type { DevicePreferences } from '../preferences';
-import type { Mode, SavedBaseline } from '../documents/types';
+import type { Mode } from '../documents/types';
 import type { FileSource } from '../sources/types';
 import { diskChangeBanner, type DiskChoices } from '../ui/disk-change';
-import { hasUnsavedChanges, locationText, saveState } from '../documents/save-state';
+import { hasUnsavedChanges, saveState } from '../documents/save-state';
 import { versionKey } from '../documents/versions';
 import { extensions } from '../extensions';
 import { isAt, sourceFor, sourceInfoFor } from '../sources/registry';
 import { FolderSource } from '../sources/folder';
+import { locationText } from '../sources/info';
 import { renderFolderPanel, imageFromFolderDialog } from '../ui/folder-panel';
 import { moreButton, PopupMenu, type MenuItem } from '../ui/popup-menu';
 import { detailsDialog, moveDialog, nameDialog, renameDialog } from '../ui/file-actions';
@@ -33,21 +34,6 @@ import { Menus, editorActions, type Action } from '../ui/menus';
 import {
   brand, button, copyText, el, feedbackPage, iconButton, legalPages, markUnsaved, narrow, notice, onDocumentClick, segmented,
 } from '../ui/dom';
-export interface OpenDocument {
-  session: DocumentSession;
-  autosave: DraftAutosave;
-  readonly title: string;
-  readonly fileType: FileType;
-  readonly favourite: boolean;
-  readonly localBaseline: SavedBaseline | null;
-  mode: Mode;
-  fileStatus: string;
-  /** The revision the file status describes; the status footer drops it once the text changes. */
-  fileStatusRevision?: number;
-  scrollTop?: number;
-  /** Disk contents found on reopening that differ from both the draft and its saved baseline. */
-  diskChange?: { source: string; version: string };
-}
 /** What the workspace asks of the app. */
 export interface WorkspaceActions {
   home(): void;

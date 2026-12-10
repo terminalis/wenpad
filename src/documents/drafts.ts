@@ -3,7 +3,8 @@ import { change, get, getAll } from './database';
 import { encodeSource } from '../editor/source-projection';
 import { basename, join, suffixed } from '../sources/paths';
 import { isAt, sourceInfo } from '../sources/registry';
-import type { DocumentSession, Identity, SavedBaseline, SourceVersion } from './types';
+import type { DocumentSession } from './session';
+import type { Identity, SavedBaseline, SourceVersion } from './types';
 import { signal } from '../signal';
 interface DraftMetadata {
   title: string;
@@ -26,7 +27,7 @@ export type DraftSummary = Pick<
   DraftRecord,
   'id' | 'identity' | 'title' | 'lastOpened' | 'fileType' | 'favourite'
 > & { previewSource?: string; unsaved: boolean };
-export type SaveResult =
+export type DraftWrite =
   | { kind: 'saved'; storageRevision: number }
   | { kind: 'conflict'; stored: DraftRecord }
   | { kind: 'error'; message: string };
@@ -90,8 +91,8 @@ export function deleteDraftsAt(sourceId: string, path: string): Promise<void> {
   });
 }
 /** Store the draft if the stored copy is still at `expectedStorageRevision`, in one transaction. */
-export async function saveDraft(record: DraftRecord, expectedStorageRevision: number): Promise<SaveResult> {
-  let result: SaveResult | undefined;
+export async function saveDraft(record: DraftRecord, expectedStorageRevision: number): Promise<DraftWrite> {
+  let result: DraftWrite | undefined;
   try {
     await change(['documents'], tx => {
       const store = tx.objectStore('documents'), request = store.get(record.id);
@@ -174,7 +175,7 @@ export type DraftStatus =
   | { kind: 'pending' }
   | { kind: 'saving'; revision: number }
   | { kind: 'saved'; revision: number }
-  | Exclude<SaveResult, { kind: 'saved' }>;
+  | Exclude<DraftWrite, { kind: 'saved' }>;
 /** Own one instance per open session. Different tabs/instances are guarded by storage CAS. */
 export class DraftAutosave {
   status: DraftStatus = { kind: 'pending' };
@@ -257,7 +258,7 @@ export class DraftAutosave {
         return true;
       }
       this.update({ kind: 'saving', revision: current.revision });
-      let result: SaveResult;
+      let result: DraftWrite;
       try {
         result = await this.save(
           {

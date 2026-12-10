@@ -3,7 +3,7 @@
 // and says why when it stops, changing nothing. A repository with no remote offers Publish to GitHub instead.
 import { compareFile, reshow, saveTools, unsavedFiles } from '../app';
 import { decodeSource } from '../editor/source-projection';
-import type { OpenDocument } from '../screens/workspace';
+import type { OpenDocument } from '../documents/open-document';
 import type { FolderSource } from '../sources/folder';
 import { ask, el, notice } from '../ui/dom';
 import type { Action } from '../ui/menus';

@@ -5,12 +5,11 @@ import type {
   SourceEdit,
   SourceVersion,
   Snapshot,
-  DocumentSession as Session,
 } from './types';
 import { SourceHistory, type HistoryOptions } from './history';
 import { signal } from '../signal';
 const initialBookmark: Bookmark = { mode: 'markdown', anchor: 1, head: 1, sourceAnchor: 0, scrollTop: 0 };
-export class DocumentSession implements Session {
+export class DocumentSession {
   readonly id: string;
   identity: Identity;
   current: SourceVersion;

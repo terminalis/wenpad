@@ -2,7 +2,7 @@ import { icon, iconMarkup } from '../ui/icons';
 import type { DevicePreferences, Preferences } from '../preferences';
 import type { DraftSummary } from '../documents/drafts';
 import { whenLabel } from '../documents/labels';
-import { recentFolder } from '../documents/save-state';
+import { recentFolder } from '../sources/info';
 import { homeFolders, sourceInfo } from '../sources/registry';
 import { brand, button, el, iconButton } from '../ui/dom';
 import { fileTile } from '../ui/file-tile';

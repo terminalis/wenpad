@@ -1,8 +1,8 @@
 import { change, getAll } from '../documents/database';
-import type { SourceInfo } from '../documents/save-state';
 import type { Identity } from '../documents/types';
 import { FolderSource } from './folder';
 import type { DirectoryHandle, FileHandle } from './handle';
+import type { SourceInfo } from './info';
 import { isWithin } from './paths';
 import { SingleFileSource } from './single-file';
 import type { FileSource, SourceKind } from './types';
