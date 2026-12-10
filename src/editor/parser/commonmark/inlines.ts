@@ -1,4 +1,4 @@
-import type { RefMap, ParserOptions } from './blocks';
+import type { RefMap } from './blocks';
 import {
   Sourcepos, Node, BlockNode, createNode, moveBetween, text,
 } from './node';
@@ -79,11 +79,6 @@ export class InlineParser {
   private lineOffsets: number[] = [0];
   private linePosOffset = 0;
   public refMap: RefMap = {};
-  private options: ParserOptions;
-
-  constructor(options: ParserOptions) {
-    this.options = options;
-  }
 
   sourcepos(start: number): [number, number];
   sourcepos(start: number, end: number): Sourcepos;
@@ -775,9 +770,6 @@ export class InlineParser {
     block.stringContent = null; // allow raw string to be garbage collected
     this.delimiters.process(null);
     this.mergeTextNodes(block.walker());
-
-    if (this.options.extendedAutolinks) {
-      convertExtAutoLinks(block.walker());
-    }
+    convertExtAutoLinks(block.walker());
   }
 }

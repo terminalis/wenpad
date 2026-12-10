@@ -24,10 +24,6 @@ function document() {
   ]);
 }
 
-export interface ParserOptions {
-  extendedAutolinks: boolean;
-}
-
 /** Reference definitions by normalized label: the first definition of a label wins. */
 export type RefMap = Record<string, { destination: string; title: string }>;
 
@@ -49,11 +45,7 @@ export class Parser {
   private lastMatchedContainer = this.doc;
   public refMap: RefMap = {};
   public lastLineLength = 0;
-  public inlineParser: InlineParser;
-
-  constructor({ extendedAutolinks = false }: Partial<ParserOptions> = {}) {
-    this.inlineParser = new InlineParser({ extendedAutolinks });
-  }
+  public inlineParser = new InlineParser();
 
   advanceOffset(count: number, columns = false) {
     const currentLine = this.currentLine;

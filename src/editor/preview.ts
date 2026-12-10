@@ -11,7 +11,7 @@ import { textNodes } from './preview-extras';
 const allowedTags = new Set('a p div span br hr ins sup sub mark em strong b i s del strike u code pre blockquote ul ol li table thead tbody tr th td img details summary kbd samp var dl dt dd abbr ruby rt rp'.split(' '));
 const embedTag = /^(?:iframe|embed|object)$/i;
 function markdownHTML(source: string, warnings: Set<string>): string {
-  const root = new Parser({ extendedAutolinks: true }).parse(source);
+  const root = new Parser().parse(source);
   const walker = root.walker();
   let event;
   while ((event = walker.next()))

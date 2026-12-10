@@ -108,7 +108,7 @@ export function markdownNodes(source: string): MdNode[] {
   // The projection's text: no byte order mark, and \n line endings.
   const text = source.slice(bomLength(source)).replace(/\r\n|\r/g, '\n');
   if (parsed?.text !== text) {
-    const walker = new Parser({ extendedAutolinks: true }).parse(text).walker(), nodes = [];
+    const walker = new Parser().parse(text).walker(), nodes = [];
     for (let event; (event = walker.next()); ) if (event.entering) nodes.push(event.node);
     parsed = { text, nodes };
   }
