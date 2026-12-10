@@ -128,13 +128,10 @@ test('a document keeps its id when its identity moves to a file', () => {
 });
 test('save state says whether a file is saved, unsaved or not saved yet', () => {
   const current = { source: 'a', revision: 2 };
-  expect(saveState({ kind: 'local', id: 'x' }, current, null, undefined)).toBe('Not saved yet');
+  expect(saveState({ kind: 'local', id: 'x' }, current, null)).toBe('Not saved yet');
   const identity = { kind: 'source', sourceId: 'f', path: 'a.md' } as const;
-  expect(saveState(identity, current, { source: 'a', revision: 1, version: 'v' }, { kind: 'folder', label: 'project', open: true })).toBe('Saved');
-  expect(saveState(identity, current, { source: 'b', revision: 1, version: 'v' }, { kind: 'folder', label: 'project', open: true })).toBe('Unsaved changes (kept in this app)');
-  // Without a file to write to, the state still compares the text with the file as last opened or saved, as Home does.
-  expect(saveState(identity, current, { source: 'b', revision: 1, version: 'v' }, undefined)).toBe('Unsaved changes (kept in this app)');
-  expect(saveState(identity, current, { source: 'a', revision: 1, version: 'v' }, { kind: 'file', label: 'a.md', open: false })).toBe('Saved');
+  expect(saveState(identity, current, { source: 'a', revision: 1, version: 'v' })).toBe('Saved');
+  expect(saveState(identity, current, { source: 'b', revision: 1, version: 'v' })).toBe('Unsaved changes (kept in this app)');
 });
 test('location names the folder; a single file was opened on its own', () => {
   expect(locationText({ kind: 'local', id: 'x' }, undefined)).toBe('Only in this app');

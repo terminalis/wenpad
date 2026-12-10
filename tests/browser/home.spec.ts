@@ -8,11 +8,11 @@ test("Home's editor snippet sits well clear of the welcome words and buttons at 
   // Decoration only: hidden from assistive technology, and coloured with the editor's own
   // syntax classes.
   await expect(page.locator('.home-art')).toHaveAttribute('aria-hidden', 'true');
-  await expect(page.locator('.home-snippet .syntax-string').first()).toBeAttached();
+  await expect(page.locator('.snippet .syntax-string').first()).toBeAttached();
   for (const width of [1440, 1280, 955, 883, 800, 761, 760, 390])
     await test.step(`${width}px`, async () => {
       await page.setViewportSize({ width, height: 900 });
-      const snippet = page.locator('.home-snippet');
+      const snippet = page.locator('.snippet');
       if (width <= 760) return expect(snippet).toBeHidden();
       await expect(snippet).toBeVisible();
       const layout = await page.evaluate(() => {
@@ -28,7 +28,7 @@ test("Home's editor snippet sits well clear of the welcome words and buttons at 
           ...copy('.reassurance').map(textRight),
           ...copy('button').map((button) => button.getBoundingClientRect().right),
         ];
-        const snippet = box('.home-snippet');
+        const snippet = box('.snippet');
         return {
           gap: snippet.left - Math.max(...rights),
           snippet,

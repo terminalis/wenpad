@@ -17,7 +17,6 @@ export async function loadSources(revive: Revive = locator => locator) {
   for (const row of await getAll<SourceRecord>('sources'))
     records.set(row.id, row.locator ? { ...row, locator: revive(row.locator) } : row);
 }
-export const openSource = (id: string) => open.get(id);
 export const recentFolders = () =>
   [...records.values()].filter(row => row.kind === 'folder' && row.locator).sort((a, b) => b.lastOpened - a.lastOpened);
 /** The folders Home lists: the three opened most recently, less any taken off it since they were last opened. */
@@ -66,7 +65,7 @@ export async function addFolder(handle: DirectoryHandle) {
   await remember(source, handle);
   return source;
 }
-export async function addFile(target: { handle: FileHandle; name?: string }) {
+export async function addFile(target: { handle: FileHandle }) {
   const id = (await existing('file', target.handle)) ?? crypto.randomUUID();
   const source = new SingleFileSource(id, target);
   await remember(source, target.handle);

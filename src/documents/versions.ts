@@ -1,4 +1,4 @@
-import { change, get, getAll } from './database';
+import { change, get, getAll, updateRows } from './database';
 import { isWithin } from '../sources/paths';
 export interface VersionMeta { id: string; key: string; kind: 'opened' | 'saved'; savedAt: number; version: string; size: number; trimmed?: boolean }
 export const versionKey = (sourceId: string, path: string) => sourceId + '\n' + path;
@@ -45,11 +45,7 @@ export async function recordVersion(key: string, kind: VersionMeta['kind'], sour
     const remove = pruneVersions(everything);
     if (!remove.length) return;
     const removed = new Set(remove.map(v => v.id));
-    await change(['versions', 'version-bodies'], tx => {
-      for (const v of remove) {
-        tx.objectStore('versions').delete(v.id);
-        tx.objectStore('version-bodies').delete(v.id);
-      }
+    await forget([...removed], tx => {
       // The oldest survivor of each trimmed file carries the "older versions removed" note.
       for (const key of new Set(remove.map(v => v.key))) {
         const oldest = everything.filter(v => v.key === key && !removed.has(v.id))
@@ -59,8 +55,10 @@ export async function recordVersion(key: string, kind: VersionMeta['kind'], sour
     });
   } catch { /* best effort */ }
 }
-const forget = (ids: string[]) => change(['versions', 'version-bodies'], tx => {
+/** Deletes versions with their text; `also` changes other versions in the same transaction. */
+const forget = (ids: string[], also?: (tx: IDBTransaction) => void) => change(['versions', 'version-bodies'], tx => {
   for (const id of ids) { tx.objectStore('versions').delete(id); tx.objectStore('version-bodies').delete(id); }
+  also?.(tx);
 });
 export async function clearVersions(key: string) {
   await forget((await listVersions(key)).map(v => v.id));
@@ -68,10 +66,7 @@ export async function clearVersions(key: string) {
 /** Version history follows a renamed or moved file. Best effort. */
 export async function moveVersions(from: string, to: string) {
   try {
-    const versions = await listVersions(from);
-    await change(['versions'], tx => {
-      for (const v of versions) tx.objectStore('versions').put({ ...v, key: to });
-    });
+    await updateRows<VersionMeta>('versions', v => v.key === from ? { ...v, key: to } : undefined);
   } catch { /* best effort */ }
 }
 /** Forget the history of a deleted file, or of every file under a deleted folder. Best effort. */

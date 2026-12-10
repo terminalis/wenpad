@@ -731,6 +731,19 @@ test.describe('writable folders', () => {
     await expect(page.locator('#save-state')).toHaveText('Unsaved changes (kept in this app)');
   });
 
+  test('a Save that fails says why and leaves the file unsaved and the disk as it was', async ({ page }) => {
+    await useFolder(page, { 'a.md': 'one' });
+    await openFromFolder(page, 'a.md');
+    await editor(page).fill('two');
+    await page.evaluate(() => {
+      FileSystemFileHandle.prototype.createWritable = async () => { throw Error('Access is denied.'); };
+    });
+    await save(page);
+    await expect(page.locator('#file-status')).toHaveText('Access is denied.');
+    expect(await disk.read(page, 'a.md')).toBe('one');
+    await expect(page.locator('#save-state')).toHaveText('Unsaved changes (kept in this app)');
+  });
+
   test("Home's ⋯ renames and deletes a folder's file on disk; both ⋯ menus show their icons", async ({ page }) => {
     await useFolder(page, { 'a.md': 'A', 'b.md': 'B' });
     await openFromFolder(page, 'a.md');

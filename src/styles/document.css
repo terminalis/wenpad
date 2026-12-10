@@ -176,23 +176,6 @@
 .diff-skipped {
   color: var(--muted);
 }
-.syntax-comment {
-  color: var(--syntax-comment);
-}
-.syntax-string,
-.syntax-code {
-  color: var(--syntax-string);
-}
-.syntax-url,
-.syntax-html {
-  color: var(--syntax-url);
-}
-.syntax-keyword {
-  color: var(--syntax-keyword);
-}
-.syntax-number {
-  color: var(--syntax-number);
-}
 .hidden-comment {
   display: none;
 }

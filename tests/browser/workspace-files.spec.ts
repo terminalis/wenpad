@@ -113,7 +113,8 @@ test('save completion captures the baseline, later typing stays unsaved, Save as
     (window as any).showSaveFilePicker = async () => {
       const index = state.picks++;
       return {
-        getFile: async () => new File([state.files[index]], 'file.md'),
+        name: 'Untitled file.md',
+        getFile: async () => new File([state.files[index]], 'Untitled file.md'),
         createWritable: async () => {
           let next = '';
           return { write: async (blob: Blob) => { next = await blob.text(); }, close: async () => {
@@ -198,7 +199,8 @@ test('close waits for the captured file save, then asks about later changes', as
     const state = { source: '', release: null as null | (() => void) };
     (window as any).delayedSave = state;
     (window as any).showSaveFilePicker = async () => ({
-      getFile: async () => new File([state.source], 'file.md'),
+      name: 'Untitled file.md',
+      getFile: async () => new File([state.source], 'Untitled file.md'),
       createWritable: async () => {
         let source = '';
         return {

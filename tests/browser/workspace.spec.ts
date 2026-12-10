@@ -125,6 +125,24 @@ test('a draft and a folder stored by 1.0.0 still open', async ({ page }) => {
   await expect(editor(page)).toHaveText('# Kept from 1.0.0');
   await expect(page.locator('#save-state')).toHaveText('Unsaved changes (kept in this app)');
 });
+test('changes made to the stored drafts at once all count, and only a deleted file loses its draft', async ({ page }) => {
+  await home(page);
+  const stored = await page.evaluate(async () => {
+    const load = (path: string) => import(path);
+    const { change, getAll, updateRows } = await load('/src/documents/database.ts');
+    const { deleteDraftsAt } = await load('/src/documents/drafts.ts');
+    const file = (id: string, path: string) =>
+      ({ id, identity: { kind: 'source', sourceId: 'folder-1', path }, storageRevision: 0 });
+    await change(['documents'], (tx: IDBTransaction) => {
+      for (const row of [file('a', 'a.md'), file('b', 'docs/b.md'), file('c', 'docs/c.md')]) tx.objectStore('documents').put(row);
+    });
+    await Promise.all(Array.from({ length: 5 }, () => updateRows('documents', (row: { id: string; storageRevision: number }) =>
+      row.id === 'c' ? undefined : { ...row, storageRevision: row.storageRevision + 1 })));
+    await deleteDraftsAt('folder-1', 'docs/b.md');
+    return (await getAll('documents')).map(({ id, storageRevision }: any) => [id, storageRevision]);
+  });
+  expect(stored).toEqual([['a', 5], ['c', 0]]);
+});
 test('independent panels, keyboard menus/settings/link dialog', async ({
   page,
 }) => {

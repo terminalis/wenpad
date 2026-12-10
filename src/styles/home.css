@@ -30,46 +30,7 @@
   inset: 0 var(--gutter);
   overflow: hidden;
   pointer-events: none;
-}
-/* A faint editor window, well clear of the 480px the words and buttons wrap within (a 64–140px gap that grows
-   with the window), running off the column edge and the band's bottom. It is decoration, so it stays faint. */
-.home-snippet {
-  position: absolute;
-  top: 28px;
-  left: calc(480px + clamp(64px, (100% - 480px) * 0.25, 140px));
-  width: 640px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-window);
-  opacity: 0.14;
-}
-.home-snippet-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 42px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--line);
-  font: 600 14px var(--font-secondary);
-}
-.home-snippet-bar .file-tile {
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius);
-  font-size: 8px;
-}
-.home-snippet pre {
-  margin: 0;
-  padding: 14px 0;
-  font: 15px/1.7 var(--font-document-mono);
-}
-.home-snippet-number {
-  display: inline-block;
-  width: 3ch;
-  margin-right: 2ch;
-  color: var(--muted);
-  text-align: right;
+  --snippet-after: 480px;
 }
 .home-welcome-copy {
   position: relative;
