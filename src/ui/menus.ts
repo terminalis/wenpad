@@ -1,7 +1,7 @@
 import { snippets } from '../editor/markdown-elements';
 import type { WenPadController } from '../editor/controller';
 import { commandRegistry, type CommandId } from '../editor/commands';
-import type { EditorControls } from '../editor/controls/controls';
+import type { EditorControls } from './toolbar/controls';
 import { button, el, field, fileDialog, narrow, onDocumentClick } from './dom';
 import type { IconName } from './icons';
 import { menuIcon } from './menu-icons';

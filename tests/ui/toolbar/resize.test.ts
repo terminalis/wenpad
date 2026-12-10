@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { ControlsResize } from '@/controls/resize';
+import { ControlsResize } from '../../../src/ui/toolbar/resize';
 
 describe('ControlsResize', () => {
   it('ignores a delayed resize once it is disposed', () => {

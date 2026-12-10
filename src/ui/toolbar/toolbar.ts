@@ -1,5 +1,5 @@
 import type { Preferences } from '../../preferences';
-import { commandRegistry, type CommandId } from '../commands';
+import { commandRegistry, type CommandId } from '../../editor/commands';
 
 export const toolbarGroups = [
   { id: 'history', label: 'Find & history', items: ['find', 'undo', 'redo'] },

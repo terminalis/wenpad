@@ -10,8 +10,8 @@ import { fileDescriptor, fileTypes, fileTypeForName, type FileType } from '../do
 import { WenPadController } from '../editor/controller';
 import { openPreferences } from '../ui/preferences-dialog';
 import { keysFor, pressed, shortcutHint, shortcuts } from '../ui/shortcuts';
-import { EditorControls, toolbarGroups, toolbarLabel } from '../editor/controls/controls';
-import { documentZoom } from '../editor/controls/toolbar';
+import { EditorControls, toolbarGroups, toolbarLabel } from '../ui/toolbar/controls';
+import { documentZoom } from '../ui/toolbar/toolbar';
 import type { DocumentSession } from '../documents/session';
 import type { DraftAutosave, DraftStatus } from '../documents/drafts';
 import type { DevicePreferences } from '../preferences';

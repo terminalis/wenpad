@@ -1,13 +1,13 @@
-import { InsertDialogs } from '../../ui/insert-dialogs';
-import { WenPadController } from '../controller';
-import { commandRegistry, type CommandId } from '../commands';
+import { InsertDialogs } from '../insert-dialogs';
+import { WenPadController } from '../../editor/controller';
+import { commandRegistry, type CommandId } from '../../editor/commands';
 import { ControlsResize } from './resize';
 import type { Preferences } from '../../preferences';
-import { icon } from '../../ui/icons';
-import { actionIcon } from '../../ui/menu-icons';
-import { keysFor, shortcutHint } from '../../ui/shortcuts';
+import { icon } from '../icons';
+import { actionIcon } from '../menu-icons';
+import { keysFor, shortcutHint } from '../shortcuts';
 import { toolbarGroups, toolbarVisible, toolbarLabel, documentZoomLevels, documentZoom, type ToolbarCommand } from './toolbar';
-import { PopupMenu } from '../../ui/popup-menu';
+import { PopupMenu } from '../popup-menu';
 export { toolbarGroups, toolbarVisible, toolbarLabel } from './toolbar';
 
 const menusKeys = keysFor('menus')!;
