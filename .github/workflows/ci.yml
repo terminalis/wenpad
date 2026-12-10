@@ -1,23 +1,24 @@
-# Checks every pull request before review: formatting and the Rust test
-# suite.
+# Checks every pull request before review: formatting, the Rust test suite
+# and the browser tests. release.yml runs it too, so a release reruns exactly
+# what pull requests passed.
 #
-# `check` runs on ubuntu-22.04 with the Tauri Linux prerequisites, the same
-# setup as release.yml's `test-linux`, so a release reruns exactly what pull
-# requests passed. It uses the runner's preinstalled stable Rust, which
-# includes rustfmt, the same as release.yml. The Flatpak itself builds in the
-# GNOME runtime instead (flatpak.yml).
+# `check` runs on ubuntu-22.04 with the Tauri Linux prerequisites. It uses the
+# runner's preinstalled stable Rust, which includes rustfmt. The Flatpak
+# itself builds in the GNOME runtime instead (flatpak.yml).
 #
 # `test-windows` runs the same test suite on Windows with the runner's
-# preinstalled MSVC Rust, as release.yml does, so Windows-only code
-# (#[cfg(windows)]) compiles and is tested on every pull request, not only
-# when a release is built.
+# preinstalled MSVC Rust, so Windows-only code (#[cfg(windows)]) compiles and
+# is tested on every pull request, not only when a release is built.
 #
-# The typecheck, unit tests and website build run in check.yml.
+# `browser` runs the Playwright suite in Chromium and WebKit.
+#
+# The typecheck, unit tests and website build run in deploy.yml.
 
 name: ci
 
 on:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -66,3 +67,21 @@ jobs:
 
       - name: Run tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: npx playwright test --project=${{ matrix.engine }}

@@ -14,8 +14,8 @@
 # Studio, as ci.yml does. On MSVC the WebView2 loader is linked into the exe,
 # so no DLL ships beside it.
 #
-# `test-linux` runs the tests on the same setup as ci.yml. `build-flatpak` is
-# flatpak.yml, which builds the bundle in Flathub's CI image and lints it.
+# `tests` is ci.yml. `build-flatpak` is flatpak.yml, which builds the bundle
+# in Flathub's CI image and lints it.
 #
 # After publishing, `publish` starts publish.yml in
 # terminalis/terminalis.github.io, which adds the new bundle to the signed
@@ -84,9 +84,6 @@ jobs:
       - name: Build the exe
         run: npm run tauri build
 
-      - name: Run tests
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-
       - name: Package MSIX for the Microsoft Store
         shell: pwsh
         env:
@@ -100,32 +97,9 @@ jobs:
           path: out/WenPad_*.msix
           archive: false
 
-  test-linux:
-    runs-on: ubuntu-22.04
+  tests:
     needs: version
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install system packages
-        run: |
-          # The Tauri v2 Linux prerequisites: WebKitGTK for the webview, the
-          # toolchain for native deps.
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev build-essential curl wget file \
-            libxdo-dev librsvg2-dev libssl-dev xdg-utils
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # Tauri builds the desktop page into the app, so it must exist before cargo runs.
-      - run: npm run build:desktop
-
-      - name: Run tests
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+    uses: ./.github/workflows/ci.yml
 
   build-flatpak:
     needs: version
@@ -133,7 +107,7 @@ jobs:
 
   publish:
     runs-on: ubuntu-latest
-    needs: [version, build-windows, test-linux, build-flatpak]
+    needs: [version, build-windows, tests, build-flatpak]
     permissions:
       contents: write
     if: github.ref_type == 'tag'
