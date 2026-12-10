@@ -110,7 +110,7 @@ Copyright (C) 2014-15 John MacFarlane
 Released under the Creative Commons CC-BY-SA 4.0 license:
 <http://creativecommons.org/licenses/by-sa/4.0/>.
 
-CommonMark test corpus: https://spec.commonmark.org/ ; CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ . Test harness imports and project identifiers adapted for WenPad; example inputs and expected outputs retained. Corpus license applies to the corpus, not application code.
+CommonMark test corpus: https://spec.commonmark.org/ ; CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ . Test harness imports and project identifiers adapted for WenPad; example inputs retained; expected outputs of examples 598, 602, 604, 607 and 608 changed to link bare addresses, and the others retained. Corpus license applies to the corpus, not application code.
 
 
 @fontsource-variable/mona-sans — LICENSE

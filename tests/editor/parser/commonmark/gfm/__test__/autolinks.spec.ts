@@ -205,7 +205,7 @@ describe('parseEmailLink', () => {
 
 // https://github.github.com/gfm/#example-621
 describe('GFM Examples', () => {
-  const reader = new Parser({ extendedAutolinks: true });
+  const reader = new Parser();
   const renderer = new Renderer();
 
   it('621', () => {
@@ -355,7 +355,7 @@ describe('GFM Examples', () => {
 });
 
 describe('as GitHub links them', () => {
-  const reader = new Parser({ extendedAutolinks: true });
+  const reader = new Parser();
   const renderer = new Renderer();
   const render = (markdown: string) => renderer.render(reader.parse(markdown));
   it('links an e-mail address inside a web address once, as part of it', () => {

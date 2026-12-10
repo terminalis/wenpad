@@ -96,3 +96,29 @@ it('Edit shows Markdown emphasis from the parse of the text it draws, and none i
   controller.setFileType('javascript');
   expect(host.querySelector('[class*="wenpad-editor-md-"]')).toBeNull();
 });
+it('Edit colours a code file unless syntax highlighting is off, and shows tabs when asked', () => {
+  const { controller, host } = mount('let\ta');
+  const drawn = (name: string) => [...host.querySelectorAll('.' + name)].map(span => span.textContent);
+  controller.setFileType('javascript');
+  expect(drawn('syntax-keyword')).toEqual(['let']);
+  expect(drawn('visible-tab')).toEqual([]);
+  controller.setDisplaySettings({ syntaxHighlighting: false, whitespace: true });
+  expect(drawn('syntax-keyword')).toEqual([]);
+  expect(drawn('visible-tab')).toEqual(['\t']);
+});
+it('shows the details of one link at a time', () => {
+  const { host } = mount('[a](https://example.com/a) [b](https://example.com/b)');
+  for (const link of host.querySelectorAll('.source-link-target'))
+    link.dispatchEvent(new Event('mouseover', { bubbles: true }));
+  expect([...document.querySelectorAll('.link-details span')].map(span => span.textContent))
+    .toEqual(['https://example.com/b']);
+});
+it('Find marks a Preview match across elements, and clearing it restores the content exactly', () => {
+  const { controller, host } = mount('one **two** three', 'preview');
+  const content = host.querySelector('[data-readable]')!, before = content.cloneNode(true);
+  controller.highlightFind(controller.findSnapshot(), [{ from: 2, to: 6 }, { from: 8, to: 10 }], 1);
+  expect([...content.querySelectorAll('mark')].map(mark => [mark.className, mark.textContent]))
+    .toEqual([['find-match', 'e '], ['find-match', 'tw'], ['find-current', 'th']]);
+  controller.clearFind();
+  expect(content.isEqualNode(before)).toBe(true);
+});

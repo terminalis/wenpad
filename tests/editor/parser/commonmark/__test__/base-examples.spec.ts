@@ -45,12 +45,10 @@ describe('renders as GitHub does', () => {
 });
 
 describe('parses text built to be slow quickly', () => {
-  // WenPad parses with GitHub's extended autolinks on, as Preview and Edit do.
-  const gfm = new Parser({ extendedAutolinks: true });
-  const render = (markdown: string) => renderer.render(gfm.parse(markdown));
+  const render = (markdown: string) => renderer.render(reader.parse(markdown));
   const time = (markdown: string) => {
     const start = performance.now();
-    gfm.parse(markdown);
+    reader.parse(markdown);
     return performance.now() - start;
   };
   it('stops a link destination nesting more than 32 brackets, as cmark does', () => {

@@ -4777,7 +4777,7 @@
   },
   {
     "markdown": "<http://foo.bar/baz bim>\n",
-    "html": "<p>&lt;http://foo.bar/baz bim&gt;</p>\n",
+    "html": "<p>&lt;<a href=\"http://foo.bar/baz\">http://foo.bar/baz</a> bim&gt;</p>\n",
     "example": 598,
     "start_line": 8787,
     "end_line": 8791,
@@ -4809,7 +4809,7 @@
   },
   {
     "markdown": "<foo\\+@bar.example.com>\n",
-    "html": "<p>&lt;foo+@bar.example.com&gt;</p>\n",
+    "html": "<p>&lt;<a href=\"mailto:foo+@bar.example.com\">foo+@bar.example.com</a>&gt;</p>\n",
     "example": 602,
     "start_line": 8834,
     "end_line": 8838,
@@ -4825,7 +4825,7 @@
   },
   {
     "markdown": "< http://foo.bar >\n",
-    "html": "<p>&lt; http://foo.bar &gt;</p>\n",
+    "html": "<p>&lt; <a href=\"http://foo.bar\">http://foo.bar</a> &gt;</p>\n",
     "example": 604,
     "start_line": 8850,
     "end_line": 8854,
@@ -4849,7 +4849,7 @@
   },
   {
     "markdown": "http://example.com\n",
-    "html": "<p>http://example.com</p>\n",
+    "html": "<p><a href=\"http://example.com\">http://example.com</a></p>\n",
     "example": 607,
     "start_line": 8871,
     "end_line": 8875,
@@ -4857,7 +4857,7 @@
   },
   {
     "markdown": "foo@bar.example.com\n",
-    "html": "<p>foo@bar.example.com</p>\n",
+    "html": "<p><a href=\"mailto:foo@bar.example.com\">foo@bar.example.com</a></p>\n",
     "example": 608,
     "start_line": 8878,
     "end_line": 8882,

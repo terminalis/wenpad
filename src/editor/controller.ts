@@ -1,17 +1,12 @@
 import type { Preferences } from '../preferences';
-import { icon } from '../ui/icons';
-import { proseRanges } from './source-language';
-import { automaticSubstitution, proseTypedCharacter, spellcheckEnabled, sourceLinks } from './prose-preferences';
+import { automaticSubstitution, proseTypedCharacter, spellcheckEnabled } from './prose-preferences';
 import {
   insertElement, tableCell, tableContext, transformTable, imageContext, transformImage, linkContext,
   type ElementRequest, type TableOperation, type ImageTransform,
 } from './markdown-elements';
-import { lineDiff } from './diff';
-import { renderPreview } from './preview';
-import { resolveImages, isRelative, type ImageResolver, type LinkOpener } from './relative-images';
-import { renderPreviewExtras, textNodes } from './preview-extras';
+import { isRelative, type ImageResolver, type LinkOpener } from './relative-images';
 import { headingAnchors } from './heading-anchors';
-import { appendSource, coloredSpans, renderDiff, defaultDisplay, type DisplaySettings } from './display';
+import { defaultDisplay, type DisplaySettings } from './display';
 import {
   applySourceCommand as transformSource, continuation, sourceCommands, sourceCommandAvailable,
   type SourceCommand, type SourceSelection, type SourceCommandResult,
@@ -27,8 +22,7 @@ import {
 } from 'prosemirror-state';
 import type { Bookmark, DocumentSession, EditKind, Mode, SourceVersion } from '../documents/types';
 import {
-  createProjection, markdownNodes, bounds, newlineStyle, splice, textEdit, replaceDisplay,
-  markdownOffset, markdownStepEdits,
+  createProjection, markdownNodes, bounds, newlineStyle, splice, textEdit, markdownOffset,
 } from './source-projection';
 import { findNodeAtPosition, type HeadingMdNode, type ListItemMdNode, type MdNode } from './parser';
 import MarkdownEditor from './markdown-editor';
@@ -37,6 +31,10 @@ import { shortcutCommand } from '../ui/shortcuts';
 import { sanitizeHTML } from './sanitizer/htmlSanitizer';
 import { pastedMarkdown } from './pasted-markdown';
 import { safeURL } from './safe-url';
+import { LinkDetails } from './link-details';
+import { editDecorations } from './edit-decorations';
+import { acceptedSource } from './accepted-source';
+import { ReadOnlyView, renderMarkdown } from './read-only-view';
 import { signal } from '../signal';
 /** Toolbar states that hold wherever their node encloses the caret; lists are handled apart. */
 const caretStateTypes = [
@@ -56,10 +54,9 @@ export interface SourceContext {
 }
 export class WenPadController {
   private preferences: Preferences = {};
-  private linkDetails?: HTMLDivElement;
+  private linkDetails = new LinkDetails((event, url) => this.followRelative(event, url), () => this.focusDocument());
   private fileType: FileType = 'markdown';
   private display = { ...defaultDisplay };
-  private previewDescription?: { source: string; fileType: FileType; display: DisplaySettings; text: string };
   private baseline: SourceVersion | null = null;
   private comparison: { source: string; label: string } | null = null;
   private imageResolver: ImageResolver | null = null;
@@ -81,7 +78,7 @@ export class WenPadController {
   private notices = signal<string>();
   private popups = signal<CommandId>();
   private mounted = false;
-  private restricted!: HTMLElement;
+  private readOnlyView!: ReadOnlyView;
   private editKind?: EditKind;
   private composing = false;
   private compositionEnded = false;
@@ -130,9 +127,8 @@ export class WenPadController {
     });
     this.setPreferences(this.preferences);
     this.mounted = true;
-    this.restricted = Object.assign(document.createElement('section'),
-      { className: 'wenpad-unsupported ww-mode', tabIndex: 0 });
-    container.replaceChildren(this.markdown.el, this.restricted);
+    this.readOnlyView = new ReadOnlyView(() => this.displayChanged(), () => this.clearComparison());
+    container.replaceChildren(this.markdown.el, this.readOnlyView.element);
     const capture = true;
     const handlers: [EventTarget, string, (event: any) => void, boolean?][] = [
       [container, 'keydown', this.keyDown, capture],
@@ -146,10 +142,10 @@ export class WenPadController {
       [container, 'compositionend', this.compositionEnd, capture],
       [container, 'copy', this.copy, capture],
       [container, 'cut', this.copy, capture],
-      [this.restricted, 'toggle', this.displayChanged, capture],
-      [this.restricted, 'click', this.followAnchor],
-      [this.restricted, 'click', this.followRelativeLink],
-      [this.restricted, 'auxclick', this.followRelativeLink],
+      [this.readOnlyView.element, 'toggle', this.displayChanged, capture],
+      [this.readOnlyView.element, 'click', this.followAnchor],
+      [this.readOnlyView.element, 'click', this.followRelativeLink],
+      [this.readOnlyView.element, 'auxclick', this.followRelativeLink],
     ];
     const signal = this.abort.signal;
     for (const [target, type, handler, capture] of handlers)
@@ -227,14 +223,14 @@ export class WenPadController {
       return;
     }
     const selection = window.getSelection();
-    const within = (node: Node | null) => this.restricted.contains(node);
+    const within = (node: Node | null) => this.readOnlyView.element.contains(node);
     if (!selection?.rangeCount || !within(selection.anchorNode) || !within(selection.focusNode)) return;
     const holder = document.createElement('div'); holder.append(selection.getRangeAt(0).cloneContents());
     for (const details of holder.querySelectorAll('details:not([open])')) {
       const summary = details.querySelector('summary');
       details.replaceChildren(...(summary ? [summary] : []));
     }
-    event.clipboardData.setData('text/plain', this.selectedReadableText());
+    event.clipboardData.setData('text/plain', this.readOnlyView.selectedText());
     const html = sanitizeHTML(holder.innerHTML).replace(/<br\s*\/?>\n/g, '<br>');
     event.clipboardData.setData('text/html', html);
     stop(event);
@@ -246,7 +242,7 @@ export class WenPadController {
     event.preventDefault();
     let id: string;
     try { id = decodeURIComponent(link.getAttribute('href')!.slice(1)); } catch { return; }
-    const target = this.byId(id);
+    const target = this.readOnlyView.byId(id);
     if (!target) return;
     target.tabIndex = -1;
     target.focus({ preventScroll: true });
@@ -257,16 +253,15 @@ export class WenPadController {
     const href = (event.target as Element).closest<HTMLAnchorElement>('a[href]')?.getAttribute('href');
     this.followRelative(event, href ?? '');
   }
-  // Link details: a note under the link the pointer or focus is on, with its address and an Open link.
   private pointAtLink(event: Event) {
     if (this.preferences.showLinkDetails === false || this.mode === 'diff') return;
     const link = (event.target as Element).closest<HTMLElement>('[data-link-url],a[href]');
     const url = link && safeURL(link.dataset.linkUrl || link.getAttribute('href') || '');
-    if (link && url) this.showLinkDetails(link, url);
+    if (link && url) this.linkDetails.show(link, url);
   }
   private leaveLink() {
-    const details = this.linkDetails;
-    if (!details?.matches(':hover') && !details?.contains(document.activeElement)) details?.remove();
+    const details = this.linkDetails.element;
+    if (!details?.matches(':hover') && !details?.contains(document.activeElement)) this.linkDetails.close();
   }
   /** Keys on a link's icon in Edit: Escape closes its details; Enter, Space and Down move into them. */
   private linkTargetKey(event: KeyboardEvent) {
@@ -274,31 +269,9 @@ export class WenPadController {
     if (!(event.target as Element).closest('.source-link-target') || !plain) return false;
     if (!['Enter', ' ', 'ArrowDown', 'Escape'].includes(event.key)) return false;
     stop(event);
-    if (event.key === 'Escape') this.linkDetails?.remove();
-    else this.linkDetails?.querySelector<HTMLAnchorElement>('a')?.focus();
+    if (event.key === 'Escape') this.linkDetails.close();
+    else this.linkDetails.element?.querySelector<HTMLAnchorElement>('a')?.focus();
     return true;
-  }
-  private showLinkDetails(link: HTMLElement, url: string) {
-    this.linkDetails?.remove();
-    const details = this.linkDetails =
-      Object.assign(document.createElement('div'), { className: 'link-details' });
-    details.setAttribute('role', 'note'); details.setAttribute('aria-label', 'Link details');
-    const destination = Object.assign(document.createElement('span'), { textContent: url });
-    const open = Object.assign(document.createElement('a'),
-      { textContent: 'Open link', href: url, target: '_blank', rel: 'noopener noreferrer' });
-    for (const type of ['click', 'auxclick'])
-      open.addEventListener(type, event => this.followRelative(event as MouseEvent, url));
-    details.append(destination, open); document.body.append(details);
-    const bounds = link.getBoundingClientRect();
-    const left = Math.min(bounds.left, window.innerWidth - details.offsetWidth - 8);
-    details.style.left = Math.max(8, left) + 'px';
-    details.style.top = Math.min(bounds.bottom + 4, window.innerHeight - details.offsetHeight - 8) + 'px';
-    const leave = (to: EventTarget | null) => { if (!details.contains(to as Node)) details.remove(); };
-    details.addEventListener('mouseleave', () => leave(document.activeElement));
-    details.addEventListener('focusout', event => leave(event.relatedTarget));
-    details.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { stop(event); this.focusDocument(); details.remove(); }
-    });
   }
   /** Keeps the browser from loading a relative link: a plain or middle click hands it to the opener. */
   private followRelative(event:MouseEvent,href:string) {
@@ -306,9 +279,8 @@ export class WenPadController {
     event.preventDefault();
     if(event.button!==0&&event.button!==1) return;
     // As for Escape: focus leaves link details before it goes, or its focusout removes it mid-removal.
-    const details=this.linkDetails;
-    if(details?.contains(document.activeElement)) this.focusDocument();
-    details?.remove();
+    if(this.linkDetails.element?.contains(document.activeElement)) this.focusDocument();
+    this.linkDetails.close();
     this.linkOpener?.(href);
   }
   // IME composition: the session holds composed text back until the composition ends.
@@ -363,54 +335,16 @@ export class WenPadController {
     } finally {
       this.projecting = false;
       this.markdown.el.hidden = this.mode !== 'markdown';
-      this.restricted.hidden = this.mode === 'markdown';
+      this.readOnlyView.element.hidden = this.mode === 'markdown';
     }
   }
   private showReadOnly(source: string) {
-    this.restricted.replaceChildren();
-    this.restricted.setAttribute('aria-label',this.mode==='diff'?'Document comparison':'Document preview');
-    this.restricted.setAttribute('aria-readonly','true');
-    const content=document.createElement('div');content.dataset.readable='';content.className='ProseMirror';content.setAttribute('contenteditable','false');content.tabIndex=0;content.setAttribute('aria-readonly','true');content.setAttribute('aria-label',this.mode==='diff'?'Document comparison text':'Document preview');
-    content.classList.add(this.mode==='diff' ? 'document-diff' : this.fileType==='markdown' ? 'document-markdown' : 'document-source');
-    const notice=document.createElement('p');notice.className='view-notice';
-    if(this.mode==='diff') {
-      const baseline=this.comparison ?? this.baseline;
-      const diff=baseline?lineDiff(baseline.source,source):null;
-      const unchanged=!!diff&&diff.lines.every(line=>line.kind==='same');
-      notice.textContent=this.comparison ? `Temporary comparison: ${this.comparison.label} versus current draft. Normal opened/saved baseline is retained.${unchanged?' No changes.':''}` : baseline ? unchanged ? 'No changes since the file was opened or saved.' : '' : 'No baseline yet. Open a file or explicitly save this file to compare versions. Recovery autosave does not create a baseline.';
-      if(this.comparison) {const clear=document.createElement('button');clear.textContent='Clear temporary comparison';clear.onclick=()=>this.clearComparison();notice.append(' ',clear);}
-      if(baseline && diff) {
-        if(diff.coarse) notice.append(' Coarse comparison: input exceeds the exact line-diff limit; complete old and new versions are shown as removed and added, subject to Show comments; token colors are unavailable in this fallback.');
-        renderDiff(content,diff,baseline.source,source,this.fileType,this.display);
-      } else {const empty=document.createElement('p');empty.textContent='No comparison available.';content.append(empty);}
-    } else if(this.fileType==='markdown') {
-      const { warnings, extras } = this.renderMarkdown(source, content);
-      // Maths, emoji and diagrams replace text nodes, so find offsets taken earlier are stale.
-      void extras.then(() => { if (content.isConnected) this.displayChanged(); });
-      this.cachePreviewDescription(source, warnings);
-    } else {
-      this.cachePreviewDescription(source);
-      const pre=document.createElement('pre');appendSource(pre,source,this.fileType,this.display);content.append(pre);
-    }
-    if(this.mode==='diff' && notice.hasChildNodes()) this.restricted.append(notice);
-    this.restricted.append(content);
+    if (this.mode === 'diff')
+      this.readOnlyView.drawDiff(source, this.fileType, this.display, this.baseline, this.comparison);
+    else this.readOnlyView.drawPreview(source, this.fileType, this.display, this.imageResolver);
   }
-  private cachePreviewDescription(source: string, warnings: string[] = []) {
-    let text = 'Readable ' + this.fileType + ' source. Code and HTML are never executed.';
-    if (this.fileType === 'unknown')
-      text = 'Unknown language: readable uncolored source. Code is never executed.';
-    if (this.fileType === 'markdown') text = 'Preview is read-only.';
-    if (warnings.length)
-      text = 'Preview qualification: ' + warnings.join('; ') + '. Use Edit to change the source.';
-    this.previewDescription = { source, fileType: this.fileType, display: this.display, text };
-    return text;
-  }
-  /** Compute the tooltip on demand, including before Preview is first opened. */
   getPreviewDescription() {
-    const source = this.session.current.source, cached = this.previewDescription;
-    if(cached?.source === source && cached.fileType === this.fileType && cached.display === this.display) return cached.text;
-    const warnings = this.fileType === 'markdown' ? renderPreview(source, document.createElement('div'), this.display) : [];
-    return this.cachePreviewDescription(source, warnings);
+    return this.readOnlyView.description(this.session.current.source, this.fileType, this.display);
   }
   setBaseline(version: SourceVersion | null) {
     if(this.baseline?.source===version?.source && this.baseline?.revision===version?.revision) return;
@@ -428,7 +362,7 @@ export class WenPadController {
     this.preferences = preferences;
     if (!this.markdown) return;
     this.markdown.view.setProps({attributes:{'aria-label':'Markdown source editor', spellcheck:String(spellcheckEnabled(preferences,this.fileType)), autocorrect:'off', autocapitalize:'off'}});
-    if (preferences.showLinkDetails === false) this.linkDetails?.remove();
+    if (preferences.showLinkDetails === false) this.linkDetails.close();
     if (this.mounted) this.redraw();
   }
   setDisplaySettings(patch:Partial<DisplaySettings>) {
@@ -450,62 +384,8 @@ export class WenPadController {
   private displayDecorations(state:EditorState) {
     if(!this.mounted) return DecorationSet.empty;
     if (this.drawn?.doc === state.doc) return this.drawn.set;
-    // The text being drawn: an edit reaches the session's source only after the view draws it.
-    const source=state.doc.textBetween(0,state.doc.content.size,'\n'), p=createProjection(source);
-    const decorations:Decoration[]=[], native=p.toNative;
-    for(const span of coloredSpans(source,this.fileType)) {
-      const classes=[];
-      // Markdown source stays neutral; document styling belongs to Preview.
-      if(this.fileType!=='markdown'&&this.display.syntaxHighlighting)classes.push('syntax-'+span.kind);
-      if(span.kind==='comment'&&!this.display.showComments)classes.push('hidden-comment');
-      if(classes.length)decorations.push(Decoration.inline(native(span.from),native(span.to),{class:classes.join(' ')}));
-    }
-    if (this.fileType === 'markdown') {
-      decorations.push(...this.emphasis(source, p));
-      let at = 0;
-      for (const span of proseRanges(source,this.fileType)) {
-        if (at < span.from) decorations.push(Decoration.inline(native(at),native(span.from),{spellcheck:'false'}));
-        at = span.to;
-      }
-      if (at < source.length) decorations.push(Decoration.inline(native(at),native(source.length),{spellcheck:'false'}));
-      if (this.preferences.showLinkDetails !== false) for (const link of sourceLinks(source)) {
-        decorations.push(Decoration.inline(native(link.from),native(link.to),{'data-link-url':link.url,class:'source-link'}));
-        // A noneditable display widget keeps keyboard focus outside the editing host.
-        decorations.push(Decoration.widget(native(link.to),()=>{
-          const target=document.createElement('span');target.contentEditable='false';target.tabIndex=0;
-          target.className='source-link-target';target.dataset.linkUrl=link.url;target.setAttribute('role','link');target.setAttribute('aria-label','Link to '+link.url);target.title=link.url+' — Arrow down for Open link';target.append(icon('external-link'));return target;
-        },{key:'link-'+link.from+'-'+link.url}));
-      }
-    }
-    if(this.display.whitespace) {
-      for(const match of source.matchAll(/[ \t]/g)) decorations.push(Decoration.inline(native(match.index!),native(match.index!+1),{class:match[0]===' '?'visible-space':'visible-tab'}));
-      state.doc.forEach((node,pos,index)=>{if(index<state.doc.childCount-1)decorations.push(Decoration.node(pos,pos+node.nodeSize,{class:'visible-newline'}));});
-    }
-    this.drawn = { doc: state.doc, set: DecorationSet.create(state.doc, decorations) };
-    return this.drawn.set;
-  }
-  /** Markdown emphasis in Edit: bold, italic and struck text inside its delimiters, with heading lines,
-   * list markers and a checked task's x bold too. The classes are the stylesheet's. */
-  private emphasis(source: string, p: ReturnType<typeof createProjection>) {
-    const decorations: Decoration[] = [];
-    const add = (from: number, to: number, kind: string) => decorations.push(
-      Decoration.inline(p.toNative(from), p.toNative(to), { class: 'wenpad-editor-md-' + kind }));
-    for (const node of markdownNodes(source)) {
-      const { type } = node;
-      if (!['strong', 'emph', 'strike', 'heading', 'item'].includes(type)) continue;
-      const { from, to } = p.rangeOf(node.sourcepos!);
-      if (type === 'heading') add(from, to, 'heading');
-      else if (type === 'item') {
-        const { padding, task, checked } = (node as ListItemMdNode).listData;
-        add(from, from + padding, 'list-item-style');
-        if (task && checked) add(from + padding + 1, from + padding + 2, 'list-item-style');
-      } else {
-        // The delimiters stay plain: two characters for bold, one for italic, one or two tildes.
-        const size = type === 'strong' || type === 'strike' && source[from + 1] === '~' ? 2 : 1;
-        add(from + size, to - size, type);
-      }
-    }
-    return decorations;
+    const set = editDecorations(state.doc, this.fileType, this.display, this.preferences);
+    return (this.drawn = { doc: state.doc, set }).set;
   }
   private acceptChange(before: EditorState, transactions: readonly Transaction[]) {
     if (this.projecting || this.mode !== 'markdown' || !transactions.length) return;
@@ -514,28 +394,7 @@ export class WenPadController {
     this.session.setBookmark(beforeBookmark);
     this.projecting = true;
     try {
-      let source = this.projectedSource;
-      // Reconcile each accepted step independently: separated edits cannot normalize the raw text between them.
-      for (const tr of transactions)
-        for (let i = 0; i < tr.steps.length; i++) {
-          const step = tr.steps[i];
-          const oldDoc = tr.docs[i], newDoc = i + 1 < tr.docs.length ? tr.docs[i + 1] : tr.doc;
-          const rawPaste = tr.getMeta('rawPaste');
-          if (i === 0 && typeof rawPaste === 'string' && typeof step.from === 'number' &&
-            typeof step.to === 'number') {
-            const from = markdownOffset(oldDoc, step.from), to = markdownOffset(oldDoc, step.to);
-            const candidate = replaceDisplay(source, from, to, rawPaste, true);
-            if (createProjection(candidate).text === newDoc.textBetween(0, newDoc.content.size, '\n')) {
-              source = candidate;
-              continue;
-            }
-          }
-          const edits = markdownStepEdits(oldDoc, newDoc, step.getMap());
-          // Maps use the pre-step coordinates. Apply from the end so an earlier
-          // range cannot be shifted by an insertion/deletion in a later range.
-          for (const edit of edits.reverse())
-            source = replaceDisplay(source, edit.from, edit.to, edit.insert);
-        }
+      const source = acceptedSource(this.projectedSource, transactions);
       const accepted = this.markdown.view.state.doc;
       if (createProjection(source).text !== accepted.textBetween(0, accepted.content.size, '\n'))
         throw Error('Accepted Markdown does not match the canonical projection');
@@ -728,22 +587,9 @@ export class WenPadController {
   }
   private selectAll() {
     if (this.mode !== 'markdown') {
-      const range = document.createRange(); range.selectNodeContents(this.readable!);
+      const range = document.createRange(); range.selectNodeContents(this.readOnlyView.content!);
       window.getSelection()?.removeAllRanges(); window.getSelection()?.addRange(range);
     } else { const view = this.markdown.view; view.dispatch(view.state.tr.setSelection(new AllSelection(view.state.doc))); view.focus(); }
-  }
-  private selectedReadableText() {
-    const selection=window.getSelection(),content=this.readable;
-    if(!selection?.rangeCount || !content || !content.contains(selection.anchorNode) || !content.contains(selection.focusNode))return '';
-    let text=selection.toString();
-    const full=document.createRange();full.selectNodeContents(content);
-    const selected=selection.getRangeAt(0);
-    // WebKit includes paragraph layout gaps at the end of a full DOM selection.
-    // Only remove those gaps for rendered prose; source/code and partial selections retain whitespace.
-    if(this.mode==='preview' && this.fileType==='markdown' && content.lastElementChild?.tagName!=='PRE' &&
-      selected.compareBoundaryPoints(Range.START_TO_START,full)===0 && selected.compareBoundaryPoints(Range.END_TO_END,full)===0)
-      text=text.replace(/\n+$/,'');
-    return text;
   }
   async clipboard(action: 'copy' | 'cut' | 'paste') {
     if (!this.mounted || this.composing || action !== 'copy' && !this.isEditable()) return false;
@@ -755,7 +601,7 @@ export class WenPadController {
         const text = this.pasted(source, from, to, await read('text/html'), await read('text/plain'));
         return valid() && this.spliceSource(source, from, to, text);
       }
-      const text = this.mode === 'markdown' ? source.slice(from, to) : this.selectedReadableText();
+      const text = this.mode === 'markdown' ? source.slice(from, to) : this.readOnlyView.selectedText();
       if (!text) return false;
       await navigator.clipboard.writeText(text);
       return action === 'copy' || valid() && this.spliceSource(source, from, to);
@@ -783,12 +629,12 @@ export class WenPadController {
   getSelection(): Bookmark {
     const bookmark = this.session.bookmark ?? { anchor: 0, head: 0, sourceAnchor: 0 };
     if (this.mode !== 'markdown')
-      return { ...bookmark, mode: this.mode, scrollTop: this.restricted.scrollTop };
+      return { ...bookmark, mode: this.mode, scrollTop: this.readOnlyView.element.scrollTop };
     const { selection, doc } = this.markdown.view.state;
     return this.bookmarkFor(doc, selection.anchor, selection.head);
   }
   private restoreSelection(bookmark: Bookmark, scroll = false) {
-    if (this.mode !== 'markdown') { this.restricted.scrollTop = bookmark.scrollTop; return; }
+    if (this.mode !== 'markdown') { this.readOnlyView.element.scrollTop = bookmark.scrollTop; return; }
     const view = this.markdown.view, doc = view.state.doc, near = (at: number) =>
       Selection.near(doc.resolve(Math.max(0, Math.min(doc.content.size, at))));
     let { anchor, head } = bookmark;
@@ -814,17 +660,10 @@ export class WenPadController {
     return view.coordsAtPos(view.state.selection.head).top;
   }
   focusDocument() {
-    if(this.mode==='markdown')this.markdown.view.focus();else this.readable?.focus();
-  }
-  /** Preview's or Diff's content. */
-  private get readable() {
-    return this.restricted.querySelector<HTMLElement>('[data-readable]');
-  }
-  private byId(id: string) {
-    return [...this.restricted.querySelectorAll<HTMLElement>('[id]')].find(el => el.id === id);
+    if(this.mode==='markdown')this.markdown.view.focus();else this.readOnlyView.content?.focus();
   }
   captureSelection() {
-    if(!this.isEditable()) return () => this.restricted.focus();
+    if(!this.isEditable()) return () => this.readOnlyView.element.focus();
     return this.captureSourceContext().restore;
   }
   getLinkValues(): { linkText: string; linkUrl?: string } {
@@ -898,14 +737,8 @@ export class WenPadController {
     this.caretState = this.caretStates();
     this.caretMoved.emit();
   }
-  /** The text Preview or Diff shows: none hidden, nor in a closed details outside its summary. */
-  private readableTextNodes() {
-    const content = this.readable, closed = 'details:not([open])';
-    return content ? textNodes(content, `[hidden], ${closed} > :not(summary)`)
-      .filter(node => !node.parentElement!.matches(closed)) : [];
-  }
   visibleText() {
-    if (this.mode !== 'markdown') return this.readableTextNodes().map(node => node.data).join('');
+    if (this.mode !== 'markdown') return this.readOnlyView.text();
     const { doc } = this.markdown.view.state;
     return doc.textBetween(0, doc.content.size, '\n');
   }
@@ -928,32 +761,16 @@ export class WenPadController {
   clearFind() {
     if (!this.mounted) return;
     this.markdown.view.setProps({ decorations: () => DecorationSet.empty });
-    for (const mark of this.restricted.querySelectorAll('mark[data-find]'))
-      mark.replaceWith(...mark.childNodes);
-    this.restricted.normalize();
+    this.readOnlyView.clearFind();
   }
   highlightFind(snapshot: FindSnapshot, matches: Match[], current: number, scroll = false) {
     this.clearFind();
     if (!this.validFind(snapshot)) return;
-    const kind = (i: number) => (i === current ? 'find-current' : 'find-match');
     if (this.mode !== 'markdown') {
-      let offset = 0;
-      for (const node of this.readableTextNodes()) {
-        const start = offset;
-        offset += node.length;
-        const ranges = matches
-          .map((m, i) => ({ i, from: Math.max(0, m.from - start), to: Math.min(node.length, m.to - start) }))
-          .filter(m => m.to > m.from);
-        for (const m of ranges.reverse()) {
-          const part = node.splitText(m.from), mark = document.createElement('mark');
-          part.splitText(m.to - m.from);
-          mark.dataset.find = ''; mark.className = kind(m.i);
-          part.replaceWith(mark); mark.append(part);
-        }
-      }
-      if (scroll) this.restricted.querySelector('.find-current')?.scrollIntoView({ block: 'center' });
+      this.readOnlyView.markFind(matches, current, scroll);
       return;
     }
+    const kind = (i: number) => (i === current ? 'find-current' : 'find-match');
     const view = this.markdown.view, last = view.state.doc.content.size - 1;
     const ranges = matches.map((m, i) => {
       const from = snapshot.starts[m.from] ?? last;
@@ -986,7 +803,7 @@ export class WenPadController {
     if(this.mode==='preview') {
       const heading=headingAnchors(this.session.current.source).find(h=>h.from===offset);
       if(heading) {
-        const target=this.byId(heading.id);
+        const target=this.readOnlyView.byId(heading.id);
         target?.scrollIntoView({block:'start'});target?.focus();return;
       }
     }
@@ -1003,26 +820,14 @@ export class WenPadController {
   }
   subscribeNotice(listener: (message: string) => void) { return this.notices.on(listener); }
   subscribePopup(listener: (command: CommandId) => void) { return this.popups.on(listener); }
-  /** Markdown as Preview shows it: the warnings, and the extras still loading. */
-  private renderMarkdown(source: string, container: HTMLElement) {
-    const warnings = renderPreview(source, container, this.display);
-    resolveImages(container, this.imageResolver);
-    return { warnings, extras: renderPreviewExtras(container) };
-  }
   renderReadOnly(source: string, container: HTMLElement) {
-    return this.renderMarkdown(source, container).extras;
+    return renderMarkdown(source, container, this.display, this.imageResolver).extras;
   }
-  /** Redraws Preview's diagrams in the current appearance, leaving the rest of Preview where it is. */
   async redrawDiagrams() {
-    if (this.mode !== 'preview') return;
-    const figures = [...this.restricted.querySelectorAll<HTMLElement>('.preview-diagram[data-mermaid]')];
-    if (!figures.length) return;
-    await (await import('./preview-diagrams')).renderDiagrams(figures);
-    // As after the first render: the diagrams' text changed, so find offsets taken earlier are stale.
-    if (figures[0].isConnected) this.displayChanged();
+    if (this.mode === 'preview') await this.readOnlyView.redrawDiagrams();
   }
   dispose() {
-    this.linkDetails?.remove();
+    this.linkDetails.close();
     this.contextEpoch++;
     clearTimeout(this.compositionTimer);
     this.unsubscribe?.();
