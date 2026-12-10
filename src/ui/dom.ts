@@ -60,6 +60,25 @@ export function select(label: string, options: [value: string, text: string][]) 
     ...options.map(([value, text]) => el('option', { value, textContent: text })));
 }
 
+/** Where `key` moves from the item at `at` among `length`: arrows step and wrap, Home and End go to the ends; null for
+ * any other key. With none current, `at` -1, the arrows enter at the end they come from. */
+export function steppedIndex(key: string, at: number, length: number) {
+  switch (key) {
+    case 'Home': return 0;
+    case 'End': return length - 1;
+    case 'ArrowDown': case 'ArrowRight': return (at + 1) % length;
+    case 'ArrowUp': case 'ArrowLeft': return (at > 0 ? at : length) - 1;
+    default: return null;
+  }
+}
+
+/** Runs `run` when Enter is pressed in `input`. */
+export function onEnter(input: HTMLInputElement, run: () => void) {
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') { event.preventDefault(); run(); }
+  });
+}
+
 type Option<T> = [value: T, text: string, icon?: IconName];
 /**
  * Buttons that choose one of `options`; the one `current` names is pressed, and after a choice
@@ -228,21 +247,27 @@ export function fileDialog(title: string, build: Build, options: FileDialogOptio
   return dialog;
 }
 
+/** A `fileDialog` that resolves with the value `build` passes to `done`, or with `cancelled` when closed without one. */
+export function choose<T>(title: string,
+  build: (body: HTMLElement, done: (value: T) => void, footer: HTMLElement) => void, cancelled: T,
+  options: Omit<FileDialogOptions, 'onClose'> = {}) {
+  return new Promise<T>(resolve => {
+    let chosen = cancelled;
+    fileDialog(title, (body, close, footer) => build(body, value => { chosen = value; close(); }, footer),
+      { ...options, onClose: () => resolve(chosen) });
+  });
+}
+
 /** A choice: its label, the value it resolves with, and 'danger' when it destroys work. */
 type Choice<T> = [label: string, value: T, danger?: 'danger'];
 /** Resolve with the chosen button's value; Escape or Cancel resolves with 'cancel'. */
 export function ask<T extends string>(title: string, text: string, options: Choice<T>[]) {
-  return new Promise<T | 'cancel'>(resolve => {
-    let chosen: T | 'cancel' = 'cancel';
-    fileDialog(title, (body, close, footer) => {
-      body.append(el('p', { textContent: text }));
-      // The first choice confirms the question and is filled; a destructive one is red; Cancel comes last.
-      options.forEach(([label, value, danger], index) => {
-        const choose = () => { chosen = value; close(); };
-        footer.append(button(label, choose, [index === 0 ? 'primary' : '', danger ?? ''].join(' ').trim()));
-      });
-    }, { closeLabel: 'Cancel', onClose: () => resolve(chosen) });
-  });
+  return choose<T | 'cancel'>(title, (body, done, footer) => {
+    body.append(el('p', { textContent: text }));
+    // The first choice confirms the question and is filled; a destructive one is red; Cancel comes last.
+    footer.append(...options.map(([label, value, danger], index) =>
+      button(label, () => done(value), [index === 0 ? 'primary' : '', danger ?? ''].join(' ').trim())));
+  }, 'cancel', { closeLabel: 'Cancel' });
 }
 
 /** Marks a file row with unsaved changes: a dot drawn in CSS plus an accessible description, never colour alone. */

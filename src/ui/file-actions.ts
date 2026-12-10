@@ -1,4 +1,4 @@
-import { button, el, field, fileDialog, unreadable } from './dom';
+import { button, el, field, fileDialog, onEnter, unreadable } from './dom';
 import { icon, type IconName } from './icons';
 import { fileStatistics } from './tools-dialogs';
 import { fileDescriptor, type FileType } from '../documents/file-types';
@@ -31,6 +31,7 @@ export function nameDialog(title: string, label: string, action: string, value: 
     body.append(failure.line);
     const confirm = button(action, () => void go(), 'primary');
     const go = async () => {
+      if (confirm.disabled) return;
       const name = input.value.trim();
       if (!name || /[\\/]/.test(name)) {
         input.setCustomValidity('Enter a name without slashes.'); input.reportValidity(); return;
@@ -42,7 +43,7 @@ export function nameDialog(title: string, label: string, action: string, value: 
       else failure.show(reason);
     };
     input.oninput = () => input.setCustomValidity('');
-    input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); void go(); } };
+    onEnter(input, () => void go());
     footer.append(confirm);
   }, { onClose });
 }

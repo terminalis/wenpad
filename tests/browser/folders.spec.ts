@@ -340,6 +340,29 @@ test.describe('writable folders', () => {
     expect(await disk.read(page, 'notes.md')).toBe('A');
   });
 
+  test('Enter pressed again while a rename is running does nothing', async ({ page }) => {
+    await useFolder(page, { 'a.md': 'A' });
+    await openFromFolder(page, 'a.md');
+    // The file is renamed at once, but the rename reports back only when released.
+    await page.evaluate(() => {
+      const handle = FileSystemFileHandle.prototype as any, move = handle.move;
+      const released = new Promise<void>(resolve => { (window as any).releaseMove = resolve; });
+      handle.move = async function (...args: unknown[]) { await move.apply(this, args); await released; };
+    });
+    await page.locator('#document-title').click();
+    const dialog = page.getByRole('dialog', { name: 'Rename file', exact: true });
+    await dialog.getByLabel('File name').fill('b.md');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => disk.kind(page, 'b.md')).toBe('file');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await expect(dialog.getByRole('alert')).toBeHidden();
+    await expect(dialog.getByRole('button', { name: 'Rename', exact: true })).toBeDisabled();
+    await page.evaluate(() => (window as any).releaseMove());
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('#document-title')).toHaveText('b.md');
+  });
+
   test('Move to… moves files into another folder; a closed file keeps its draft and history', async ({ page }) => {
     await useFolder(page, { 'a.md': 'A', 'b.md': 'B', 'docs/c.md': 'C' });
     await openFromFolder(page, 'b.md');

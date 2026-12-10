@@ -1,7 +1,7 @@
 import type { DevicePreferences } from '../preferences';
 import type { WenPadController } from '../editor/controller';
 import { ruleError, spellcheckCategory, spellcheckEnabled } from '../editor/prose-preferences';
-import { button, checkbox, dialogShell, el, iconButton, showDialog } from './dom';
+import { button, checkbox, el, fileDialog, iconButton, steppedIndex } from './dom';
 import { extensions } from '../extensions';
 
 /** A checkbox row that hands each change to `change`. */
@@ -86,10 +86,9 @@ function substitutionsPanel(preferences: DevicePreferences) {
 export function openPreferences(preferences: DevicePreferences, controller: WenPadController) {
   document.querySelector('.preferences-dialog')?.remove();
   const context = controller.captureSourceContext();
-  const { dialog, body: content, footer } = dialogShell('Preferences', 'preferences-dialog');
   const added = extensions.preferences?.();
   const panels = [generalPanel(preferences, controller), substitutionsPanel(preferences), ...(added ? [added.panel] : [])];
-  const names = ['General', 'Substitutions', ...(added ? [added.name] : [])], last = names.length - 1;
+  const names = ['General', 'Substitutions', ...(added ? [added.name] : [])];
   const triggers = names.map((name, index) => {
     const trigger = Object.assign(button('', () => select(index)),
       { id: 'preferences-tab-' + index, role: 'tab' });
@@ -100,8 +99,7 @@ export function openPreferences(preferences: DevicePreferences, controller: WenP
     trigger.onkeydown = event => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? last
-        : event.key === 'ArrowRight' ? (index === last ? 0 : index + 1) : (index === 0 ? last : index - 1);
+      const next = steppedIndex(event.key, index, names.length)!;
       select(next);
       triggers[next].focus();
     };
@@ -116,13 +114,9 @@ export function openPreferences(preferences: DevicePreferences, controller: WenP
   }
   const tabs = el('div', { role: 'tablist', ariaLabel: 'Preferences' }, ...triggers);
   select(0);
-  const close = () => { dialog.close(); dialog.remove(); context.restore(); };
-  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-  content.classList.add('preferences-content');
-  content.append(...panels);
-  footer.append(button('Close', close));
-  content.before(tabs);
-  document.body.append(dialog);
-  showDialog(dialog);
-  return dialog;
+  return fileDialog('Preferences', body => {
+    body.classList.add('preferences-content');
+    body.append(...panels);
+    body.before(tabs);
+  }, { className: 'preferences-dialog', onClose: context.restore });
 }
