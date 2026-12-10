@@ -53,5 +53,6 @@ const pickers = {
 };
 Object.assign(window, { testDisk }, Object.fromEntries(Object.entries(pickers).filter(([name]) => !own(name))));
 start({
+  extensions: (window as any).testExtensions,
   revive: stored => (stored.kind === 'file' && 'path' in stored ? new TestFileHandle(stored.path as string) : stored),
 });
