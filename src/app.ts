@@ -20,7 +20,7 @@ import {
   restoreSource, sourceFor, type Revive,
 } from './sources/registry';
 import { FolderSource } from './sources/folder';
-import { countFiles } from './sources/search';
+import { countFiles, holdsRepository } from './sources/search';
 import { basename, dirname, suffixed } from './sources/paths';
 import type { DirectoryHandle, FileHandle } from './sources/handle';
 import type { FileSource } from './sources/types';
@@ -501,6 +501,8 @@ function deleteEntry(source: FolderSource, path: string, kind: 'file' | 'directo
       ? `${name} is deleted permanently and does not go to the Recycle Bin.`
       : `${name} holds ${count === 1 ? '1 file' : `${count} files`}. ` +
         'The folder and everything in it are deleted permanently and do not go to the Recycle Bin.';
+    if (kind === 'directory' && await holdsRepository(source, path))
+      text += ' It holds a git repository, whose history is deleted too.';
     // The transition has just stored the open file's draft, so stored drafts say what is unsaved.
     if ((await listRecent()).some(row => row.unsaved && isAt(row.identity, source.id, path)))
       text += ` Unsaved changes kept in this app are deleted too.`;

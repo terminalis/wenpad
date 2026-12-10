@@ -31,6 +31,16 @@ export class FolderSource implements FileSource {
       entries.push({ path: join(directory, handle.name!), kind: handle.kind === 'directory' ? 'directory' : 'file' });
     return sortEntries(entries);
   }
+  /** Whether `directory` holds a folder named .git, which the desktop app hides from `list`. */
+  async hasHistory(directory: string) {
+    try {
+      await (await this.directory(directory)).getDirectoryHandle('.git');
+      return true;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'NotFoundError') return false;
+      throw error;
+    }
+  }
   async read(path: string) { return readHandle(await this.file(path)); }
   async write(path: string, bytes: Uint8Array, expected: string | null) {
     await this.allowed();

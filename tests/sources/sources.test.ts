@@ -181,7 +181,7 @@ test('SingleFileSource writes with the version check', async () => {
   expect((await source.write('a.md', bytes('three'), version)).kind).toBe('conflict');
   expect(disk('a.md')).toBe('external');
 });
-import { countFiles, findFiles, findFolders } from '../../src/sources/search';
+import { countFiles, findFiles, findFolders, holdsRepository } from '../../src/sources/search';
 test('file search skips .git and node_modules and reports its cap', async () => {
   const { source } = folder({ 'a/notes.md': '', '.git/notes.md': '', 'node_modules/x/notes.md': '', 'b.md': '', 'Notes.txt': '' });
   expect(await findFiles(source, 'notes')).toEqual({ paths: ['Notes.txt', 'a/notes.md'], limited: false });
@@ -282,6 +282,16 @@ test('a link to a folder is listed as a folder', async () => {
   const entries: string[] = [];
   for await (const entry of fake.handle.values()) entries.push(entry.kind + ' ' + entry.name);
   expect(entries.sort()).toEqual(['directory docs', 'file b.md']);
+});
+test('a folder holds a repository when it or a folder below it has a .git folder, which the desktop handle hides', async () => {
+  const { source } = desktopFolder({
+    'plain/a.md': '', 'project/a.md': '', 'project/.git/HEAD': '', 'outer/inner/a.md': '', 'outer/inner/.git/HEAD': '',
+    'linked/a.md': '', 'linked/.git': 'gitdir: elsewhere',
+  });
+  expect(await holdsRepository(source, 'plain')).toBe(false);
+  expect(await holdsRepository(source, 'project')).toBe(true);
+  expect(await holdsRepository(source, 'outer')).toBe(true);
+  expect(await holdsRepository(source, 'linked')).toBe(false);
 });
 
 import { vi } from 'vitest';

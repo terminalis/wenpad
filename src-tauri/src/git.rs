@@ -121,20 +121,24 @@ pub fn default_branch(config: &Config) -> String {
 /// `.gitignore` that keep them out of commits.
 pub fn init(folder: &Path, leave_out: &[String]) -> Result<(), git2::Error> {
     let branch = default_branch(&Config::open_default()?);
+    if !leave_out.is_empty() {
+        let file = folder.join(".gitignore");
+        let mut text = match std::fs::read(&file) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(git2::Error::from_str(&error.to_string())),
+        };
+        if !text.is_empty() && !text.ends_with(b"\n") {
+            text.push(b'\n');
+        }
+        for name in leave_out {
+            text.extend_from_slice(ignore_line(name).as_bytes());
+            text.push(b'\n');
+        }
+        std::fs::write(&file, text).map_err(|error| git2::Error::from_str(&error.to_string()))?;
+    }
     Repository::init_opts(folder, RepositoryInitOptions::new().initial_head(&branch))?;
-    if leave_out.is_empty() {
-        return Ok(());
-    }
-    let file = folder.join(".gitignore");
-    let mut text = std::fs::read_to_string(&file).unwrap_or_default();
-    if !text.is_empty() && !text.ends_with('\n') {
-        text.push('\n');
-    }
-    for name in leave_out {
-        text.push_str(&ignore_line(name));
-        text.push('\n');
-    }
-    std::fs::write(&file, text).map_err(|error| git2::Error::from_str(&error.to_string()))
+    Ok(())
 }
 
 /// A `.gitignore` line matching only the entry `name` directly inside the repository's folder, with the characters
@@ -1359,6 +1363,26 @@ mod tests {
         );
         // Linux allows the rest of .gitignore's special characters in names.
         assert_eq!(ignore_line("a*b?c\\d"), "/a\\*b\\?c\\\\d");
+    }
+
+    #[test]
+    fn starting_a_repository_keeps_an_ignore_file_that_is_not_utf8() {
+        let root = folder();
+        fs::write(root.join(".gitignore"), b"caf\xe9/\n").unwrap();
+        init(&root, &["big.bin".to_string()]).unwrap();
+        assert_eq!(
+            fs::read(root.join(".gitignore")).unwrap(),
+            b"caf\xe9/\n/big.bin\n"
+        );
+    }
+
+    #[test]
+    fn starting_a_repository_fails_when_the_ignore_file_cannot_be_read() {
+        let root = folder();
+        fs::create_dir(root.join(".gitignore")).unwrap();
+        assert!(init(&root, &["big.bin".to_string()]).is_err());
+        assert!(root.join(".gitignore").is_dir());
+        assert!(!root.join(".git").exists());
     }
 
     #[test]

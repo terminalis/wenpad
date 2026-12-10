@@ -482,6 +482,23 @@ test.describe('writable folders', () => {
     expect(await disk.kind(page, 'docs')).toBeNull();
   });
 
+  test('deleting a folder says when a git repository and its history go with it', async ({ page }) => {
+    await useFolder(page, { 'a.md': 'A', 'plain/b.md': 'B', 'outer/inner/c.md': 'C', 'outer/inner/.git/HEAD': 'ref' });
+    await openFromFolder(page, 'a.md');
+    const panel = folderPanel(page);
+    const openDelete = async (name: string) => {
+      await panel.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Delete…', exact: true }).click();
+      return page.getByRole('dialog', { name: `Delete ${name}?`, exact: true });
+    };
+    const history = 'It holds a git repository, whose history is deleted too.';
+    const plain = await openDelete('plain');
+    await expect(plain).toContainText('plain holds 1 file.');
+    await expect(plain).not.toContainText(history);
+    await plain.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(await openDelete('outer')).toContainText(history);
+  });
+
   test('Preview shows images by relative path and Insert › From folder… writes a relative path', async ({ page }) => {
     const png = [...Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64')];
     await useFolder(page, { 'docs/guide.md': '![dot](img/dot.png)\n', 'docs/img/dot.png': png });
