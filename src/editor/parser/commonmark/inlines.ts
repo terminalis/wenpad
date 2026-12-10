@@ -1,6 +1,6 @@
 import type { RefMap, ParserOptions } from './blocks';
 import {
-  InlineNodeType, Sourcepos, Node, BlockNode, LinkNode, createNode, text,
+  Sourcepos, Node, BlockNode, createNode, moveBetween, text,
 } from './node';
 import { normalizeURI, unescapeString, normalizeReference, ESCAPABLE, ENTITY } from './common';
 import { reHtmlTag } from './rawHtml';
@@ -9,13 +9,13 @@ import { decodeHTMLStrict } from 'entities';
 import NodeWalker from './nodeWalker';
 import { convertExtAutoLinks } from './gfm/autoLinks';
 import { C_LESSTHAN, C_OPEN_BRACKET } from './blockHelper';
+import {
+  Delimiter, DelimiterCC, DelimiterStack, C_ASTERISK, C_UNDERSCORE, C_TILDE,
+} from './delimiters';
 
 export const C_NEWLINE = 10;
-const C_ASTERISK = 42;
-const C_UNDERSCORE = 95;
 const C_BACKTICK = 96;
 const C_CLOSE_BRACKET = 93;
-const C_TILDE = 126;
 const C_BANG = 33;
 const C_BACKSLASH = 92;
 const C_AMPERSAND = 38;
@@ -56,19 +56,6 @@ const reLinkLabel = /^\[(?:[^\\\[\]]|\\.){0,1000}\]/;
 // Matches a string of non-special characters.
 const reMain = /^[^\n`\[\]\\!<&*_~]+/m;
 
-type DelimiterCC = typeof C_ASTERISK | typeof C_UNDERSCORE | typeof C_TILDE;
-
-type Delimiter = {
-  cc: DelimiterCC;
-  numdelims: number;
-  origdelims: number;
-  node: Node;
-  previous: Delimiter | null;
-  next: Delimiter | null;
-  canOpen: boolean;
-  canClose: boolean;
-};
-
 type Bracket = {
   node: Node;
   previous: Bracket | null;
@@ -84,7 +71,7 @@ export class InlineParser {
   // An InlineParser keeps track of a subject (a string to be parsed)
   // and a position in that subject.
   private subject = '';
-  private delimiters: Delimiter | null = null; // used by handleDelim method
+  private delimiters = new DelimiterStack();
   private brackets: Bracket | null = null;
   private pos = 0;
   private lineStartNum = 0;
@@ -92,7 +79,7 @@ export class InlineParser {
   private lineOffsets: number[] = [0];
   private linePosOffset = 0;
   public refMap: RefMap = {};
-  public options: ParserOptions;
+  private options: ParserOptions;
 
   constructor(options: ParserOptions) {
     this.options = options;
@@ -160,10 +147,7 @@ export class InlineParser {
   // literal sequence of backticks.
   parseBackticks(block: BlockNode) {
     const startpos = this.pos + 1;
-    const ticks = this.match(reTicksHere);
-    if (ticks === null) {
-      return false;
-    }
+    const ticks = this.match(reTicksHere)!;
     const afterOpenTicks = this.pos;
     let matched: string | null;
     while ((matched = this.match(reTicks)) !== null) {
@@ -187,7 +171,6 @@ export class InlineParser {
         } else {
           node.literal = contents;
         }
-        node.tickCount = ticks.length;
         block.appendChild(node);
         return true;
       }
@@ -224,29 +207,18 @@ export class InlineParser {
 
   // Attempt to parse an autolink (URL or email in pointy brackets).
   parseAutolink(block: BlockNode) {
-    let m: string | null;
-    let dest: string;
-    let node: LinkNode;
     const startpos = this.pos + 1;
-    if ((m = this.match(reEmailAutolink))) {
-      dest = m.slice(1, m.length - 1);
-      node = createNode('link', this.sourcepos(startpos, this.pos));
-      node.destination = normalizeURI(`mailto:${dest}`);
-      node.title = '';
-      node.appendChild(text(dest, this.sourcepos(startpos + 1, this.pos - 1)));
-      block.appendChild(node);
-      return true;
+    const email = this.match(reEmailAutolink), m = email ?? this.match(reAutolink);
+    if (m === null) {
+      return false;
     }
-    if ((m = this.match(reAutolink))) {
-      dest = m.slice(1, m.length - 1);
-      node = createNode('link', this.sourcepos(startpos, this.pos));
-      node.destination = normalizeURI(dest);
-      node.title = '';
-      node.appendChild(text(dest, this.sourcepos(startpos + 1, this.pos - 1)));
-      block.appendChild(node);
-      return true;
-    }
-    return false;
+    const dest = m.slice(1, -1);
+    const node = createNode('link', this.sourcepos(startpos, this.pos));
+    node.destination = normalizeURI(email ? `mailto:${dest}` : dest);
+    node.title = '';
+    node.appendChild(text(dest, this.sourcepos(startpos + 1, this.pos - 1)));
+    block.appendChild(node);
+    return true;
   }
 
   // Attempt to parse a raw HTML tag.
@@ -278,10 +250,6 @@ export class InlineParser {
       this.pos++;
     }
 
-    if (numdelims === 0) {
-      this.pos = startpos;
-      return null;
-    }
     const charBefore = startpos === 0 ? '\n' : this.subject.charAt(startpos - 1);
     const ccAfter = this.peek();
     let charAfter: string;
@@ -318,11 +286,7 @@ export class InlineParser {
 
   // Handle a delimiter marker for emphasis.
   handleDelim(cc: DelimiterCC, block: BlockNode) {
-    const res = this.scanDelims(cc);
-    if (!res) {
-      return false;
-    }
-    const numdelims = res.numdelims;
+    const { numdelims, canOpen, canClose } = this.scanDelims(cc);
     const startpos = this.pos + 1;
 
     this.pos += numdelims;
@@ -331,175 +295,10 @@ export class InlineParser {
     block.appendChild(node);
 
     // Add entry to stack for this opener
-    if (res.canOpen || res.canClose) {
-      this.delimiters = {
-        cc,
-        numdelims,
-        origdelims: numdelims,
-        node,
-        previous: this.delimiters,
-        next: null,
-        canOpen: res.canOpen,
-        canClose: res.canClose,
-      };
-      if (this.delimiters.previous) {
-        this.delimiters.previous.next = this.delimiters;
-      }
+    if (canOpen || canClose) {
+      this.delimiters.push({ cc, numdelims, origdelims: numdelims, node, canOpen, canClose });
     }
     return true;
-  }
-
-  removeDelimiter(delim: Delimiter) {
-    if (delim.previous !== null) {
-      delim.previous.next = delim.next;
-    }
-    if (delim.next === null) {
-      // top of stack
-      this.delimiters = delim.previous;
-    } else {
-      delim.next.previous = delim.previous;
-    }
-  }
-
-  removeDelimitersBetween(bottom: Delimiter, top: Delimiter) {
-    if (bottom.next !== top) {
-      bottom.next = top;
-      top.previous = bottom;
-    }
-  }
-
-  // Process all delimiters - emphasis, strong emphasis, strikethrough(gfm)
-  processEmphasis(stackBottom: Delimiter | null) {
-    let opener: Delimiter | null;
-    let closer: Delimiter | null;
-    let oldCloser: Delimiter | null;
-    let openerInl: Node, closerInl: Node;
-    let openerFound: boolean;
-    let oddMatch = false;
-    const openersBottom = {
-      [C_UNDERSCORE]: [stackBottom, stackBottom, stackBottom],
-      [C_ASTERISK]: [stackBottom, stackBottom, stackBottom],
-      [C_TILDE]: [stackBottom, stackBottom, stackBottom],
-    };
-
-    // find first closer above stackBottom:
-    closer = this.delimiters;
-    while (closer !== null && closer.previous !== stackBottom) {
-      closer = closer.previous;
-    }
-    // move forward, looking for closers, and handling each
-    while (closer !== null) {
-      const closercc = closer.cc;
-      const closerEmph = closercc === C_UNDERSCORE || closercc === C_ASTERISK;
-      if (!closer.canClose) {
-        closer = closer.next;
-      } else {
-        // found emphasis closer. now look back for first matching opener:
-        opener = closer.previous;
-        openerFound = false;
-
-        while (
-          opener !== null &&
-          opener !== stackBottom &&
-          opener !== openersBottom[closercc][closer.origdelims % 3]
-        ) {
-          // as on github.com, tildes skip openers in the same way as * and _
-          oddMatch =
-            (closer.canOpen || opener.canClose) &&
-            closer.origdelims % 3 !== 0 &&
-            (opener.origdelims + closer.origdelims) % 3 === 0;
-
-          if (opener.cc === closer.cc && opener.canOpen && !oddMatch) {
-            openerFound = true;
-            break;
-          }
-          opener = opener.previous;
-        }
-        oldCloser = closer;
-
-        if (openerFound && closercc === C_TILDE && opener!.numdelims !== closer.numdelims) {
-          // as on github.com, tilde runs of different lengths both stay literal
-          this.removeDelimitersBetween(opener!, closer);
-          this.removeDelimiter(opener!);
-          closer = closer.next;
-          this.removeDelimiter(oldCloser);
-        } else if (!openerFound) {
-          closer = closer.next;
-        } else if (opener) {
-          // (null opener check for type narrowing)
-          // calculate actual number of delimiters used from closer
-          const useDelims = closer.numdelims >= 2 && opener.numdelims >= 2 ? 2 : 1;
-
-          openerInl = opener.node;
-          closerInl = closer.node;
-
-          // build contents for new emph element
-          const nodeType: InlineNodeType = closerEmph
-            ? useDelims === 1
-              ? 'emph'
-              : 'strong'
-            : 'strike';
-          const newNode = createNode(nodeType);
-          const openerEndPos = openerInl.sourcepos![1];
-          const closerStartPos = closerInl.sourcepos![0];
-          newNode.sourcepos = [
-            [openerEndPos[0], openerEndPos[1] - useDelims + 1],
-            [closerStartPos[0], closerStartPos[1] + useDelims - 1],
-          ];
-          openerInl.sourcepos![1][1] -= useDelims;
-          closerInl.sourcepos![0][1] += useDelims;
-
-          openerInl.literal = openerInl.literal!.slice(useDelims);
-          closerInl.literal = closerInl.literal!.slice(useDelims);
-          opener.numdelims -= useDelims;
-          closer.numdelims -= useDelims;
-
-          // remove used delimiters from stack elts and inlines
-          let tmp = openerInl.next;
-          let next;
-          while (tmp && tmp !== closerInl) {
-            next = tmp.next;
-            tmp.unlink();
-            newNode.appendChild(tmp);
-            tmp = next;
-          }
-
-          openerInl.insertAfter(newNode);
-
-          // remove elts between opener and closer in delimiters stack
-          this.removeDelimitersBetween(opener, closer);
-
-          // if opener has 0 delims, remove it and the inline
-          if (opener.numdelims === 0) {
-            openerInl.unlink();
-            this.removeDelimiter(opener);
-          }
-
-          // if closer has 0 delims, remove it and the inline
-          if (closer.numdelims === 0) {
-            closerInl.unlink();
-            const tempstack = closer.next;
-            this.removeDelimiter(closer);
-            closer = tempstack;
-          }
-        }
-
-        if (!openerFound) {
-          // Set lower bound for future searches for openers:
-          openersBottom[closercc][oldCloser.origdelims % 3] = oldCloser.previous;
-          if (!oldCloser.canOpen) {
-            // We can remove a closer that can't be an opener,
-            // once we've seen there's no matching opener:
-            this.removeDelimiter(oldCloser);
-          }
-        }
-      }
-    }
-
-    // remove all delimiters
-    while (this.delimiters !== null && this.delimiters !== stackBottom) {
-      this.removeDelimiter(this.delimiters);
-    }
   }
 
   // Attempt to parse link title (sans quotes), returning the string
@@ -695,20 +494,13 @@ export class InlineParser {
       node.title = title || '';
       node.sourcepos = [opener.startpos, this.sourcepos(this.pos)];
 
-      let tmp = opener.node.next;
-      let next: Node | null;
-      while (tmp) {
-        next = tmp.next;
-        tmp.unlink();
-        node.appendChild(tmp);
-        tmp = next;
-      }
+      moveBetween(opener.node.next, null, node);
       block.appendChild(node);
-      this.processEmphasis(opener.previousDelimiter);
+      this.delimiters.process(opener.previousDelimiter);
       this.removeBracket();
       opener.node.unlink();
 
-      // We remove this bracket and processEmphasis will remove later delimiters.
+      // We remove this bracket, and later delimiters are already off the stack.
       // Now, for a link, we also deactivate earlier link openers.
       // (no links in links)
       if (!isImage) {
@@ -737,7 +529,7 @@ export class InlineParser {
       node,
       startpos: this.sourcepos(index + (image ? 0 : 1)),
       previous: this.brackets,
-      previousDelimiter: this.delimiters,
+      previousDelimiter: this.delimiters.top,
       index,
       image,
       active: true,
@@ -931,52 +723,39 @@ export class InlineParser {
   // On success, add the result to block's children and return true.
   // On failure, return false.
   parseInline(block: BlockNode) {
-    let res = false;
     const c = this.peek();
-    if (c === -1) {
-      return false;
-    }
 
     switch (c) {
+      case -1:
+        return false;
       case C_NEWLINE:
-        res = this.parseNewline(block);
-        break;
+        return this.parseNewline(block);
       case C_BACKSLASH:
-        res = this.parseBackslash(block);
-        break;
+        return this.parseBackslash(block);
       case C_BACKTICK:
-        res = this.parseBackticks(block);
-        break;
+        return this.parseBackticks(block);
       case C_ASTERISK:
       case C_UNDERSCORE:
       case C_TILDE:
-        res = this.handleDelim(c, block);
-        break;
+        return this.handleDelim(c, block);
       case C_OPEN_BRACKET:
-        res = this.parseOpenBracket(block);
-        break;
+        return this.parseOpenBracket(block);
       case C_BANG:
-        res = this.parseBang(block);
-        break;
+        return this.parseBang(block);
       case C_CLOSE_BRACKET:
-        res = this.parseCloseBracket(block);
-        break;
+        return this.parseCloseBracket(block);
       case C_LESSTHAN:
-        res = this.parseAutolink(block) || this.parseHtmlTag(block);
+        if (this.parseAutolink(block) || this.parseHtmlTag(block)) return true;
         break;
       case C_AMPERSAND:
-        res = this.parseEntity(block);
+        if (this.parseEntity(block)) return true;
         break;
       default:
-        res = this.parseString(block);
-        break;
+        if (this.parseString(block)) return true;
     }
 
-    if (!res) {
-      this.pos += 1;
-      block.appendChild(text(fromCodePoint(c), this.sourcepos(this.pos, this.pos)));
-    }
-
+    this.pos += 1;
+    block.appendChild(text(fromCodePoint(c), this.sourcepos(this.pos, this.pos)));
     return true;
   }
 
@@ -986,7 +765,6 @@ export class InlineParser {
     // CommonMark strips spaces, tabs and line breaks only: a leading non-breaking space stays.
     this.subject = block.stringContent!.replace(/^[ \t\n]+|[ \t\n]+$/g, '');
     this.pos = 0;
-    this.delimiters = null;
     this.brackets = null;
     this.lineOffsets = block.lineOffsets || [0];
     this.lineIdx = 0;
@@ -995,7 +773,7 @@ export class InlineParser {
 
     while (this.parseInline(block)) {}
     block.stringContent = null; // allow raw string to be garbage collected
-    this.processEmphasis(null);
+    this.delimiters.process(null);
     this.mergeTextNodes(block.walker());
 
     if (this.options.extendedAutolinks) {
