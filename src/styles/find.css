@@ -1,0 +1,113 @@
+/* Find floats as a card over the top centre of the text, under the view switch, without moving the text. */
+.find-bar {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  display: flex;
+  justify-content: center;
+  height: 0;
+}
+.find-card {
+  width: min(560px, calc(100% - 32px));
+  height: fit-content;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+}
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.find-row + .find-row {
+  margin-top: 6px;
+}
+.find-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.find-field input {
+  width: 100%;
+  padding-right: 32px;
+}
+.find-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.find-field .app-icon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  --icon: 16px;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+/* The Replace field lines up under the find field, past the chevron. */
+.find-replace input {
+  flex: 1;
+  margin-left: 36px;
+}
+.find-count {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+/* Once a search reports, the count takes the magnifier's place and the text stops short of it. */
+.find-field:has(.find-count:not(:empty)) .app-icon {
+  display: none;
+}
+.find-field:has(.find-count:not(:empty)) input {
+  padding-right: 84px;
+}
+.find-message {
+  margin: 6px 0 0 36px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+/* Find: one 32px control height; icon buttons are square and plain until hovered. */
+.find-card input,
+.find-card button {
+  height: 32px;
+}
+.find-card input {
+  padding-block: 4px;
+}
+.find-card button {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.find-card button:has(> .app-icon) {
+  width: 32px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+/* A dot on the options button while any option is on. */
+.find-card [data-action="options"].options-on {
+  position: relative;
+}
+.find-card [data-action="options"].options-on::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (max-width: 760px) {
+  .find-card {
+    width: calc(100% - 16px);
+  }
+}

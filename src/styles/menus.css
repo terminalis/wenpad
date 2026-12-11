@@ -1,0 +1,128 @@
+.menus {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.menus > details {
+  position: relative;
+}
+.menus summary {
+  list-style: none;
+  font-size: 14px;
+}
+.menus summary::-webkit-details-marker {
+  display: none;
+}
+.menus details[open] > summary,
+.menus summary:hover {
+  background: var(--hover);
+}
+/* Menus and submenus share one popover look. */
+.menu-items,
+.submenu-items {
+  display: none;
+  position: fixed;
+  overflow: auto;
+  z-index: 80;
+  width: max-content;
+  padding: 6px 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+.menu-items {
+  max-width: calc(100vw - 24px);
+}
+.menus > details[open] > .menu-items {
+  display: block;
+}
+.menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  flex: 0 0 20px;
+  color: var(--muted);
+  --icon: 18px;
+}
+.menu-label {
+  flex: 1;
+  min-width: 0;
+}
+.menus .menu-label:not(:last-child) {
+  margin-right: 14px;
+}
+.menu-items hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 7px 0;
+}
+.menus .menu-items button,
+.menus .submenu > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  text-align: left;
+}
+.menus .menu-items button:hover:not(:disabled),
+.menus .menu-items button:focus-visible,
+.menus .submenu > summary:focus-visible {
+  background: var(--hover);
+}
+.menus .menu-items button:focus-visible,
+.menus .submenu > summary:focus-visible {
+  outline-offset: -2px;
+}
+.menus .menu-items button[aria-pressed="true"] {
+  color: var(--ink);
+  background: transparent;
+}
+.menus .menu-items kbd {
+  margin-left: auto;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.submenu-arrow {
+  margin-left: auto;
+  width: 12px;
+  flex: 0 0 12px;
+}
+.submenu-items {
+  max-width: min(380px, calc(100vw - 24px));
+  z-index: 81;
+}
+.submenu[open] > .submenu-items {
+  display: block;
+}
+@media (max-width: 760px) {
+  .menus summary {
+    font-size: 13px;
+  }
+  .submenu-items {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin-left: 18px;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .submenu[open] > summary > .submenu-arrow {
+    transform: rotate(90deg);
+  }
+}

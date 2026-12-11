@@ -1,0 +1,121 @@
+/* Help: topics on the left, the chosen topic's points on the right; on a phone the topics sit above. */
+.help-dialog {
+  --dialog-width: 760px;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  z-index: 100;
+}
+.help-topics {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.help-topics nav {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 4px;
+}
+.help-topics nav button {
+  border-color: transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+}
+.help-topic p {
+  margin: 0;
+}
+/* Getting Started: icon rows, then how your files are kept as labelled rows. */
+.start-steps {
+  display: grid;
+  gap: 14px;
+}
+.start-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.start-steps li > .app-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.start-steps p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.start-dialog h3 {
+  margin: 24px 0 8px;
+}
+.start-files {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 0;
+}
+.start-files dt {
+  font-weight: 600;
+}
+.start-files dd {
+  margin: 0;
+}
+/* What's new: a folding section per release, its name and date as the heading. */
+.release {
+  border-top: 1px solid var(--line);
+}
+.release:first-child {
+  border-top: 0;
+}
+.release summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.release summary small {
+  color: var(--muted);
+}
+.release ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+.release li + li {
+  margin-top: 4px;
+}
+.cheat-sheet th,
+.cheat-sheet td {
+  text-align: left;
+  vertical-align: top;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.cheat-sheet pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--font-document-mono);
+  font-size: 12px;
+}
+.help-dialog .dialog-body {
+  max-height: 60vh;
+  overflow: auto;
+}
+/* Keyboard shortcuts: a table per menu, keys at the right. */
+.shortcut-table td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.shortcut-table td:last-child {
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .help-topics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .help-topics nav {
+    position: static;
+  }
+}

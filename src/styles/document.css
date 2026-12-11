@@ -1,0 +1,341 @@
+/* Document: the Edit, Preview and Diff surfaces. */
+.ProseMirror {
+  position: relative;
+  min-height: 55vh;
+  font-family: var(--font-document-sans);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  outline: none;
+}
+#editor .ProseMirror {
+  zoom: var(--document-zoom, 1);
+}
+.ProseMirror [contenteditable="false"] {
+  white-space: normal;
+}
+.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+/* Document typography stays independent of the interface font pairing. */
+.ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-document-sans);
+}
+.ProseMirror :is(h1, h2, h3, h4) {
+  font-weight: 600;
+}
+.md-mode .ProseMirror {
+  font: var(--document-source-font);
+  counter-reset: line;
+}
+.md-mode .ProseMirror > div {
+  position: relative;
+  padding-left: 40px;
+}
+.md-mode .ProseMirror > div:before {
+  counter-increment: line;
+  content: counter(line);
+  position: absolute;
+  left: -13px;
+  width: 24px;
+  text-align: right;
+  color: var(--muted);
+  font: inherit;
+  pointer-events: none;
+}
+/* Markdown Edit keeps its emphasis in the text's own colour; colours belong to Preview. */
+.wenpad-editor-md-strong,
+.wenpad-editor-md-heading,
+.wenpad-editor-md-list-item-style {
+  font-weight: bold;
+}
+.wenpad-editor-md-emph {
+  font-style: italic;
+}
+.wenpad-editor-md-strike {
+  text-decoration: line-through;
+}
+.wenpad-unsupported pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--code);
+  padding: 16px;
+}
+/* !important: find highlights stay readable over any syntax or element colours on the same text. */
+.find-match {
+  background: var(--found) !important;
+  color: var(--found-ink) !important;
+}
+.find-current {
+  background: var(--found-current) !important;
+  color: var(--found-ink) !important;
+  outline: 1px solid var(--accent);
+}
+#workspace.hide-line-numbers .md-mode .ProseMirror > div {
+  padding-left: 0;
+}
+#workspace.hide-line-numbers .md-mode .ProseMirror > div::before {
+  content: none;
+}
+[data-readable] table.front-matter table {
+  margin: 0;
+}
+[data-math="display"] {
+  white-space: pre-wrap;
+}
+.preview-diagram {
+  margin: 0 0 16px;
+  overflow-x: auto;
+}
+.preview-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+/* Mermaid writes a Wardley map's anchor and stage lines in black and drops its own styles there. */
+.preview-diagram .wardley-node-label[fill="#000"] {
+  fill: var(--ink);
+}
+.preview-diagram .wardley-stages line {
+  stroke: var(--muted);
+}
+.preview-embed-note {
+  color: var(--muted);
+  font-style: italic;
+}
+#print-file {
+  display: none;
+}
+/* Display-only surfaces: source/history are owned by DocumentSession. */
+#editor.wrap-off .ProseMirror,
+#editor.wrap-off pre,
+#editor.wrap-off .diff-line {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+#editor pre,
+.diff-line,
+.favourite-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wenpad-unsupported {
+  outline-offset: -2px;
+}
+.wenpad-unsupported [data-readable] {
+  user-select: text;
+  white-space: normal;
+}
+[data-readable] [align="center"] {
+  text-align: center;
+}
+[data-readable] [align="right"] {
+  text-align: right;
+}
+[data-readable] [align="left"] {
+  text-align: left;
+}
+[data-readable] [align="justify"] {
+  text-align: justify;
+}
+.preview-alert {
+  border-left: 4px solid var(--accent);
+  padding: 8px 16px;
+}
+.diff-line {
+  display: grid;
+  grid-template-columns: 5ch 5ch 2ch minmax(0,1fr);
+  column-gap: 8px;
+  font: var(--document-source-font);
+}
+.diff-line code {
+  font: inherit;
+  white-space: inherit;
+  min-width: 0;
+}
+.diff-number {
+  color: var(--muted);
+  white-space: pre;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.diff-sign {
+  text-align: center;
+  color: var(--muted);
+}
+.diff-add {
+  background: var(--added);
+}
+.diff-remove {
+  background: var(--removed);
+}
+.diff-skipped {
+  color: var(--muted);
+}
+.syntax-comment {
+  color: var(--syntax-comment);
+}
+.syntax-string,
+.syntax-code {
+  color: var(--syntax-string);
+}
+.syntax-url,
+.syntax-html {
+  color: var(--syntax-url);
+}
+.syntax-keyword {
+  color: var(--syntax-keyword);
+}
+.syntax-number {
+  color: var(--syntax-number);
+}
+.hidden-comment {
+  display: none;
+}
+.visible-space {
+  background: radial-gradient(circle, var(--muted) 1px, transparent 1.5px) center / 100% 100%;
+}
+.visible-tab {
+  background: linear-gradient(90deg, transparent 15%, var(--muted) 15%, var(--muted) 80%, transparent 80%) center / 100% 1px no-repeat;
+}
+.visible-newline::after {
+  content: '\21B5';
+  color: var(--muted);
+  user-select: none;
+}
+/* ProseMirror ends an empty line, or one ending in a link's button, with a <br>, and the line-end
+   mark after it would start a second row. An empty line keeps its <br>, which holds the caret,
+   and lifts the mark onto its row; after a link's button (and the separator image ProseMirror puts
+   after it) the <br> isn't needed. */
+.visible-newline:has(> .ProseMirror-trailingBreak:only-child)::after {
+  position: absolute;
+  top: 0;
+}
+.visible-newline > .ProseMirror-separator + .ProseMirror-trailingBreak {
+  display: none;
+}
+/* Static Preview keeps the normal readable Markdown table treatment. */
+:is([data-readable], .favourite-preview) table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+:is([data-readable], .favourite-preview) :is(th, td) {
+  border: 1px solid var(--line);
+  padding: .55rem .8rem;
+  min-width: 5rem;
+}
+:is([data-readable], .favourite-preview) th {
+  background: var(--code);
+}
+:is([data-readable], .favourite-preview) th:not([align]) {
+  text-align: left;
+}
+/* Stripes sit between the page and the header shade; the dark surround (--bg) would read as a hole in the page. */
+:is([data-readable], .favourite-preview) tr:nth-child(even) {
+  background: color-mix(in srgb, var(--code) 50%, var(--surface));
+}
+[data-readable] img[align="center"] {
+  display: block;
+  margin-inline: auto;
+  float: none;
+}
+[data-readable] img[align="left"] {
+  display: block;
+  margin-inline: 0 auto;
+  float: none;
+}
+[data-readable] img[align="right"] {
+  display: block;
+  margin-inline: auto 0;
+  float: none;
+}
+.link-details {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  gap: .8rem;
+  max-width: min(540px,calc(100vw - 16px));
+  padding: .6rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-popover);
+}
+.link-details span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.link-details a {
+  white-space: nowrap;
+}
+.source-link {
+  cursor: pointer;
+}
+.source-link-target {
+  display: inline-block;
+  cursor: pointer;
+  font-size: .85em;
+  padding-inline: .2em;
+  color: var(--accent);
+}
+.source-link-target > .app-icon {
+  --icon: 1em;
+  vertical-align: -.1em;
+}
+/* Preview task items: read-only checkboxes in place of the bullet. The [x]/[ ] text stays for Copy and Find. */
+.document-markdown li:has(> [role=checkbox]:first-child, > p:first-child > [role=checkbox]:first-child) {
+  list-style: none;
+}
+.document-markdown [role=checkbox] {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin: 0 .12em 0 -1.35em;
+  vertical-align: -.15em;
+  overflow: hidden;
+  white-space: nowrap;
+  color: transparent;
+  border: 1.5px solid var(--muted);
+  border-radius: var(--radius);
+}
+.document-markdown [role=checkbox][aria-checked=true] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.document-markdown [role=checkbox][aria-checked=true]::after {
+  content: "";
+  position: absolute;
+  left: .3em;
+  top: .08em;
+  width: .25em;
+  height: .5em;
+  border: solid var(--surface);
+  border-width: 0 .13em .13em 0;
+  transform: rotate(45deg);
+}
+@media print {
+  body:has(> #print-file) > :not(#print-file) {
+    display: none;
+  }
+  #print-file {
+    display: block;
+    color: #000;
+    background: #fff;
+    padding: 16px;
+    white-space: normal;
+  }
+  #print-file pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

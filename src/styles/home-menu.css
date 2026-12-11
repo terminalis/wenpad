@@ -1,0 +1,156 @@
+.home-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  width: 300px;
+  max-width: calc(100vw - 40px);
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-popover);
+}
+/* Open, the drawer is a column, so its footer sits at the bottom. */
+.home-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  animation: home-drawer-enter 180ms ease-out;
+}
+.home-drawer::backdrop {
+  background: var(--scrim);
+}
+body:has(.home-drawer[open]) {
+  overflow: hidden;
+}
+/* Warm and as tall as Home's header, so the close button sits where the menu button was. */
+.home-drawer-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 76px;
+  padding: 0 14px 0 24px;
+  background: var(--warm);
+}
+.home-drawer .home-drawer-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.home-drawer nav {
+  padding: 4px 12px 16px;
+}
+/* Group labels echo the landing page's coral typewriter numbers. */
+.home-drawer-label {
+  margin: 20px 16px 6px;
+  color: var(--accent);
+  font: 700 12.5px var(--font-primary);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.home-drawer .home-drawer-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 18px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  text-align: left;
+  font-size: 16px;
+  line-height: 24px;
+}
+.home-drawer-item .app-icon {
+  color: var(--muted);
+}
+.home-drawer-item:hover .app-icon {
+  color: var(--accent);
+}
+.home-drawer button:focus-visible {
+  outline-offset: -3px;
+}
+.home-drawer .segmented button {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.home-drawer .segmented button:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+}
+.home-drawer .segmented button[aria-pressed="true"] {
+  font-weight: 600;
+  box-shadow: none;
+}
+.home-drawer-header .segmented {
+  --icon: 18px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-panel);
+}
+.home-drawer-header .segmented button {
+  width: 44px;
+  min-height: 40px;
+  padding: 0;
+}
+.home-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 8px 0 16px;
+  border-radius: var(--radius);
+  font-size: 16px;
+}
+label.home-option {
+  cursor: pointer;
+}
+.home-option .segmented {
+  flex: none;
+  border-radius: var(--radius);
+}
+.home-option .segmented button {
+  min-width: 36px;
+  min-height: 30px;
+}
+.home-drawer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: auto;
+  padding: 16px 28px 22px;
+  border-top: 1px solid var(--line);
+  font: 14px var(--font-secondary);
+}
+.home-drawer-footer a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.home-drawer-footer a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+@keyframes home-drawer-enter {
+  from {
+    transform: translateX(100%);
+  }
+}
+@media (max-width: 760px) {
+  .home-drawer-header {
+    height: 64px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-drawer[open] {
+    animation: none;
+  }
+}
