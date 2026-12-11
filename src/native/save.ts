@@ -10,6 +10,7 @@ import { github } from './github';
 import { commitTemplate, fillTemplate } from './messages';
 import { placeOf, placeOfDocument, type Place } from './repositories';
 import { askAuthor, saveDialog, type SaveGroup } from './save-dialog';
+import { stored } from './stored';
 
 let ask = { save: saveDialog, author: askAuthor };
 export const useDialogs = (stand: typeof ask) => { ask = stand; };
@@ -19,12 +20,9 @@ const created = new Map<string, Set<string>>();
 /** Told after each commit WenPad makes, so the footer's GitHub status and the Folder panel's count follow. */
 export const committed = new Set<() => unknown>();
 
-const authorKey = 'wenpad-git-author';
+const authorStore = stored('wenpad-git-author');
 export function storedAuthor(): Author | null {
-  try { return JSON.parse(localStorage.getItem(authorKey) ?? 'null'); } catch { return null; }
-}
-function storeAuthor(author: Author) {
-  try { localStorage.setItem(authorKey, JSON.stringify(author)); } catch {}
+  try { return JSON.parse(authorStore.get() ?? 'null'); } catch { return null; }
 }
 
 const reasons = {
@@ -49,7 +47,7 @@ export function outcomeText(place: Place, outcome: Outcome): string {
 /** Asks once for the name and email to use whenever git has none, and keeps them; null when the writer cancels. */
 export async function fallbackAuthor(repository: string) {
   const author = await ask.author(repository);
-  if (author) storeAuthor(author);
+  if (author) authorStore.set(JSON.stringify(author));
   return author;
 }
 
