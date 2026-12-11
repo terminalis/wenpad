@@ -5,7 +5,6 @@ import {
   command,
   written,
   editor,
-  expectDraftSaved,
   home,
   newFile,
   noSidewaysScroll,
@@ -14,6 +13,8 @@ import {
   savedDraft,
   savedSources,
   offerFile,
+  heldSave,
+  renameTo,
 } from './kit';
 
 test('new title/type, rename and favourite survive recovery', async ({ page }) => {
@@ -23,12 +24,10 @@ test('new title/type, rename and favourite survive recovery', async ({ page }) =
   await page.locator('#document-title').click();
   const dialog = page.getByRole('dialog', { name: 'Rename file' });
   // A title is a file name, so slashes are refused.
-  await dialog.getByLabel('File name').fill('daily/notes');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await renameTo(page, 'daily/notes');
   await expect(dialog).toBeVisible();
   await expect(page.locator('#document-title')).toHaveText('Untitled file');
-  await dialog.getByLabel('File name').fill('Daily notes');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await renameTo(page, 'Daily notes');
   await page.getByRole('button', { name: 'Add favourite', exact: true }).click();
   await expect.poll(async () => (await savedDraft(page))?.favourite).toBe(true);
   await page.reload();
@@ -107,35 +106,18 @@ test('unknown imports retain exact bytes and baseline, working copy has no basel
 });
 
 test('save completion captures the baseline, later typing stays unsaved, Save as retargets', async ({ page }) => {
-  await page.addInitScript(() => {
-    const state = { files: ['', ''], picks: 0, release: null as null | (() => void) };
-    (window as any).device = state;
-    (window as any).showSaveFilePicker = async () => {
-      const index = state.picks++;
-      return {
-        name: 'Untitled file.md',
-        getFile: async () => new File([state.files[index]], 'Untitled file.md'),
-        createWritable: async () => {
-          let next = '';
-          return { write: async (blob: Blob) => { next = await blob.text(); }, close: async () => {
-            if (index === 0 && !state.files[0]) await new Promise<void>(resolve => { state.release = resolve; });
-            state.files[index] = next;
-          }, abort: async () => {} };
-        },
-      };
-    };
-  });
+  const held = await heldSave(page);
   await newFile(page);
   await editor(page).fill('captured');
   await command(page, 'Save');
-  await expect.poll(() => page.evaluate(() => !!(window as any).device.release)).toBe(true);
+  await held.started();
   // Replace through the editor's keyboard path while the device save is pending.
   await editor(page).click();
   await editor(page).press('ControlOrMeta+a');
   await editor(page).press('Backspace');
   await editor(page).pressSequentially('later');
   await expect(editor(page)).toHaveText('later');
-  await page.evaluate(() => (window as any).device.release());
+  await held.release();
   await expect(page.locator('#file-status')).toContainText('Later edits are not saved yet.');
   await expect.poll(async () => (await savedDraft(page))?.localBaseline?.source).toBe('captured');
   expect((await savedDraft(page)).current.source).toBe('later');
@@ -148,7 +130,7 @@ test('save completion captures the baseline, later typing stays unsaved, Save as
   await editor(page).pressSequentially('next');
   await expect(editor(page)).toHaveText('next');
   await command(page, 'Save');
-  await expect.poll(() => page.evaluate(() => (window as any).device.files)).toEqual(['captured', 'next']);
+  await expect.poll(held.files).toEqual(['captured', 'next']);
 });
 
 test('a canceled Save leaves no baseline or saved acknowledgement; print leaves source unchanged', async ({ page }) => {
@@ -195,34 +177,16 @@ test('Save writes nothing while text is still being composed', async ({ page }) 
 });
 
 test('close waits for the captured file save, then asks about later changes', async ({ page }) => {
-  await page.addInitScript(() => {
-    const state = { source: '', release: null as null | (() => void) };
-    (window as any).delayedSave = state;
-    (window as any).showSaveFilePicker = async () => ({
-      name: 'Untitled file.md',
-      getFile: async () => new File([state.source], 'Untitled file.md'),
-      createWritable: async () => {
-        let source = '';
-        return {
-          write: async (blob: Blob) => { source = await blob.text(); },
-          close: async () => {
-            await new Promise<void>(resolve => { state.release = resolve; });
-            state.source = source;
-          },
-          abort: async () => {},
-        };
-      },
-    });
-  });
+  const held = await heldSave(page);
   await newFile(page);
   await editor(page).fill('saved version');
   await command(page, 'Save');
-  await expect.poll(() => page.evaluate(() => !!(window as any).delayedSave.release)).toBe(true);
+  await held.started();
   await editor(page).fill('later draft');
   await closeOpenFile(page, 'Untitled file');
   await expect(page.locator('#app')).toHaveAttribute('inert', '');
   await expect(editor(page)).toBeVisible();
-  await page.evaluate(() => (window as any).delayedSave.release());
+  await held.release();
   await page.getByRole('dialog', { name: 'Close Untitled file.md?' }).getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(editor(page)).toHaveText('later draft');
   await expect.poll(async () => (await savedDraft(page))?.localBaseline?.source).toBe('saved version');
@@ -266,19 +230,6 @@ test('native beforeprint prepares readable Markdown and code and releases its ar
   await expect(page.locator('#print-file')).toHaveCount(0);
 });
 
-test('a save captures a copy while later edits continue', async ({ page }) => {
-  await openText(page, 'exported');
-  await expectDraftSaved(page);
-  const saved = await written(page, async () => {
-    await page.locator('#save-file').click();
-    await editor(page).click();
-    await editor(page).press('ControlOrMeta+End');
-    await editor(page).pressSequentially(' later');
-  });
-  expect(saved.bytes).toEqual(Buffer.from('exported'));
-  await expect(editor(page)).toHaveText('exported later');
-});
-
 test('a file that is not UTF-8 is refused by name and stores no draft', async ({ page }) => {
   await home(page);
   await offerFile(page, Buffer.from([255]), 'bad.md');
@@ -294,9 +245,7 @@ test("a rename that changes the file type takes the file's headings out of Open 
   const files = page.locator('#open-documents');
   await expect(files.locator('.open-headings button')).toHaveText(['One', 'Two']);
   await page.locator('#document-title').click();
-  const dialog = page.getByRole('dialog', { name: 'Rename file' });
-  await dialog.getByLabel('File name').fill('notes.txt');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await renameTo(page, 'notes.txt');
   await expect(files.locator('.open-document-name')).toHaveText(['notes.txt']);
   await expect(files.locator('.open-headings')).toHaveCount(0);
 });

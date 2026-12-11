@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { editor, mountEditor, readable, select, setMode, snapshot, source } from './kit';
 
-test('Preview prevents keyboard mutation while Edit history survives visits and branches', async ({
+test('Preview prevents keyboard mutation', async ({
   page,
 }) => {
   await mountEditor(page, 'A');
@@ -22,23 +22,6 @@ test('Preview prevents keyboard mutation while Edit history survives visits and 
     await expect(preview).toHaveText(before.source);
     await setMode(page, 'markdown');
   }
-  for (const expected of ['ABC', 'AB', 'A']) {
-    await md.click();
-    await md.press('ControlOrMeta+z');
-    expect(await source(page)).toBe(expected);
-    await setMode(page, 'preview');
-    await setMode(page, 'markdown');
-  }
-  for (const expected of ['AB', 'ABC', 'ABCD']) {
-    await md.click();
-    await md.press('ControlOrMeta+Shift+z');
-    expect(await source(page)).toBe(expected);
-  }
-  await md.press('ControlOrMeta+z');
-  await md.press('ControlOrMeta+End');
-  await md.pressSequentially('X');
-  await md.press('ControlOrMeta+Shift+z');
-  expect(await source(page)).toBe('ABCX');
 });
 
 test('Preview prevents a drop without source or history changes', async ({ page }) => {

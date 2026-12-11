@@ -3,9 +3,9 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { OpenDocument } from '../../src/documents/open-document';
 import { addFolder } from '../../src/sources/registry';
 import { DesktopDirectoryHandle } from '../../src/native/files';
-import { useGit, type Git, type LogEntry } from '../../src/native/git';
+import type { LogEntry } from '../../src/native/git';
 import { openHistory } from '../../src/native/history';
-import { buttonNamed, openDialog, useDom } from './stand-ins';
+import { buttonNamed, openDialog, openDocument, useDom, useGitStand } from './stand-ins';
 
 let doc: OpenDocument, outside: OpenDocument;
 const entries = (count: number, from = 0): LogEntry[] =>
@@ -19,13 +19,9 @@ beforeEach(async () => {
   vi.clearAllMocks();
   const repository = await addFolder(new DesktopDirectoryHandle('/work'));
   const plain = await addFolder(new DesktopDirectoryHandle('/plain'));
-  const file = (sourceId: string) => ({ session: { identity: { kind: 'source', sourceId, path: 'notes.md' } } }) as unknown as OpenDocument;
-  doc = file(repository.id);
-  outside = file(plain.id);
-  useGit({
-    repositories: async (folder: string) => (folder === '/work' ? [''] : []),
-    log, show,
-  } as unknown as Git);
+  doc = openDocument(repository.id, 'notes.md');
+  outside = openDocument(plain.id, 'notes.md');
+  useGitStand({ log, show });
 });
 
 test('a file outside a repository is left to Version history', async () => {

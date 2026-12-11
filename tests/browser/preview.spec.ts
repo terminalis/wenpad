@@ -9,6 +9,7 @@ import {
   readable,
   setMode,
   snapshot,
+  recordCopies,
 } from './kit';
 
 test('Preview hover and focus describe current rendering limitations without a document banner', async ({
@@ -170,22 +171,15 @@ test('hidden comments with unsupported markers never leak through Preview fallba
   await findField(page).fill('secret');
   await expect(findResult(page)).toHaveText('No matches');
   await page.getByRole('button', { name: 'Close find' }).click();
-  const copy = () =>
-    page.evaluate(async () => {
+  const copied = await recordCopies(page);
+  const copy = async () => {
+    await page.evaluate(async () => {
       const { controller } = (window as any).fixture;
-      let text = '';
-      Object.defineProperty(navigator, 'clipboard', {
-        configurable: true,
-        value: {
-          writeText: async (value: string) => {
-            text = value;
-          },
-        },
-      });
       controller.execute('selectAll');
       await controller.clipboard('copy');
-      return text;
     });
+    return copied();
+  };
   expect(await copy()).not.toContain('secret');
   await page.evaluate(() =>
     (window as any).fixture.controller.setDisplaySettings({ showComments: true }),

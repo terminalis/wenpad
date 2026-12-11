@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { openFolderHandle } from '../../src/app';
 import { openClone } from '../../src/native/clone';
 import type { Cloned, Listed } from '../../src/native/github';
-import { buttonNamed, noticeText, octocat, openDialog, useDom, useGitHubStand } from './stand-ins';
+import { buttonNamed, field, noticeText, octocat, openDialog, useDom, useGitHubStand } from './stand-ins';
 
 vi.mock('../../src/app', () => ({ openFolderHandle: vi.fn(async () => {}) }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(async () => '/work') }));
@@ -15,8 +15,6 @@ beforeEach(() => {
   localStorage.removeItem('wenpad-clone-folder');
 });
 
-const field = (label: string) =>
-  [...openDialog()!.querySelectorAll('label')].find(item => item.textContent?.startsWith(label))!.querySelector('input')!;
 const repository = (n: number): Listed =>
   ({ fullName: `octocat/notes-${n}`, cloneUrl: `https://github.com/octocat/notes-${n}.git`, private: n === 100 });
 const area = () => openDialog()!.querySelector('.clone-repositories')!;

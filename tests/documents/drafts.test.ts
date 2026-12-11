@@ -19,18 +19,16 @@ const draft = {
   localBaseline: null,
   storageRevision: 0,
 } as const;
+/** A save that waits: each call is kept until the test answers it. */
+function heldWrites() {
+  const pending: { record: DraftRecord; expected: number; done(result: DraftWrite): void }[] = [];
+  const save = (record: DraftRecord, expected: number) =>
+    new Promise<DraftWrite>(done => pending.push({ record, expected, done }));
+  return { pending, save };
+}
 test('revision 4 acknowledgement cannot mark revision 5 saved; pending writes coalesce and serialize', async () => {
   const s = new DocumentSession('0');
-  const pending: {
-    record: DraftRecord;
-    expected: number;
-    done: (r: DraftWrite) => void;
-  }[] = [];
-  const a = new DraftAutosave(
-    s,
-    draft,
-    (record, expected) => new Promise((done) => pending.push({ record, expected, done }))
-  );
+  const { pending, save } = heldWrites(), a = new DraftAutosave(s, draft, save);
   for (const text of ['1', '2', '3', '4']) edit(s, text);
   const flushing = a.flush();
   expect(pending[0].record.current).toEqual({ revision: 4, source: '4' });
@@ -87,27 +85,41 @@ test('a failed save retains work and retries; provisional composition is never s
   expect(a.status).toMatchObject({ kind: 'saved', revision: 1 });
   a.dispose();
 });
-test('stale conflict stops writes and retains both versions for explicit recovery', async () => {
+test.each([
+  ['a draft', (a: DraftAutosave) => a.flush()],
+  ['a rename', (a: DraftAutosave) => a.updateMetadata({ title: 'Rename' })],
+])('a conflict saving %s is reported, never claims saved and keeps both versions', async (_name, write) => {
   const s = new DocumentSession('mine');
-  const newer = {
-    id: s.id,
-    identity: s.identity,
-    title: 'a.md',
-    fileType: 'markdown' as const,
-    favourite: false,
-    localBaseline: null,
-    current: { source: 'theirs', revision: 8 },
-    lastOpened: 1,
-    storageRevision: 4,
+  const stored: DraftRecord = {
+    id: s.id, identity: s.identity, current: { source: 'theirs', revision: 8 }, title: 'Other window', fileType: 'text',
+    favourite: true, localBaseline: null, lastOpened: 1, storageRevision: 4,
   };
-  const a = new DraftAutosave(s, draft, async () => ({
-    kind: 'conflict',
-    stored: newer,
-  }));
-  expect(await a.flush()).toBe(false);
-  expect(a.status).toMatchObject({ kind: 'conflict', stored: newer });
+  const a = new DraftAutosave(s, draft, async () => ({ kind: 'conflict', stored }));
+  expect(await write(a)).toBe(false);
+  expect(a.status).toMatchObject({ kind: 'conflict', stored });
   expect(s.current.source).toBe('mine');
   a.dispose();
+});
+test('metadata changes racing autosave drain after older writes without losing source, baseline or revision', async () => {
+  const session = new DocumentSession('opened');
+  const { pending, save } = heldWrites();
+  const autosave = new DraftAutosave(session, { ...draft, title: 'Untitled file' }, save);
+  const flush = autosave.flush();
+  const baseline = { revision: 0, source: 'opened' };
+  const metadata = autosave.updateMetadata({ title: 'Renamed', fileType: 'javascript', favourite: true, localBaseline: baseline });
+  session.applyWriteSource('later typing', 'typing', session.bookmark);
+  pending[0].done({ kind: 'saved', storageRevision: 1 });
+  await Promise.resolve(); await Promise.resolve();
+  expect(pending[1].expected).toBe(1);
+  expect(pending[1].record).toMatchObject({ title: 'Renamed', fileType: 'javascript', favourite: true, localBaseline: baseline, current: { revision: 1, source: 'later typing' } });
+  pending[1].done({ kind: 'saved', storageRevision: 2 });
+  expect(await flush).toBe(true); expect(await metadata).toBe(true);
+  expect(autosave.status).toEqual({ kind: 'saved', revision: 1 });
+  const restored = autosave.updateMetadata({ favourite: false });
+  pending[2].done({ kind: 'saved', storageRevision: 3 });
+  expect(await restored).toBe(true);
+  expect(autosave.metadata).toMatchObject({ localBaseline: baseline, favourite: false });
+  autosave.dispose();
 });
 test('valid UTF-8 retains BOM/mixed newlines and invalid UTF-8 is rejected', () => {
   expect(decodeSource(new Uint8Array([239, 187, 191, 65, 13, 10, 66, 10]))).toBe('\ufeffA\r\nB\n');

@@ -15,6 +15,7 @@ import {
   pastFocusGuard,
   useFolder,
   written,
+  renameTo,
 } from './kit';
 
 const APP = '/src/app.ts';
@@ -87,9 +88,7 @@ test.describe('changes to a folder', () => {
     await openFromFolder(page, 'a.md');
 
     await page.locator('#document-title').click();
-    const rename = page.getByRole('dialog', { name: 'Rename file', exact: true });
-    await rename.getByLabel('File name').fill('c.md');
-    await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+    await renameTo(page, 'c.md');
     await expect(page.locator('#document-title')).toHaveText('c.md');
 
     await editor(page).fill('B text');

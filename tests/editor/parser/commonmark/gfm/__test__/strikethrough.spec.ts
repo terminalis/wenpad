@@ -1,5 +1,6 @@
 import { Parser } from '@/parser/commonmark/blocks';
 import { Renderer } from '@/parser/html/renderer';
+import { outline } from '../../__test__/helper';
 
 const reader = new Parser();
 const renderer = new Renderer();
@@ -25,21 +26,12 @@ describe('strikethrough', () => {
 
   it('basic example', () => {
     const root = reader.parse('Hello ~~World~~');
-    const para = root.firstChild!;
-    const text = para.firstChild!;
-    const strike = text.next!;
-    const strikeText = strike.firstChild!;
 
-    expect(text.literal).toBe('Hello ');
-    expect(strikeText.literal).toBe('World');
-    expect(strike.sourcepos).toEqual([
-      [1, 7],
-      [1, 15],
-    ]);
-    expect(strikeText.sourcepos).toEqual([
-      [1, 9],
-      [1, 13],
-    ]);
+    expect(outline(root)).toBe(`document 1:1-1:15
+  paragraph 1:1-1:15
+    text 1:1-1:6 "Hello "
+    strike 1:7-1:15
+      text 1:9-1:13 "World"`);
 
     const html = renderer.render(root);
 
@@ -48,16 +40,14 @@ describe('strikethrough', () => {
 
   it('strikes through between single tildes', () => {
     const root = reader.parse('~Hi~ and ~~there~~');
-    const strike = root.firstChild!.firstChild!;
 
-    expect(strike.sourcepos).toEqual([
-      [1, 1],
-      [1, 4],
-    ]);
-    expect(strike.firstChild!.sourcepos).toEqual([
-      [1, 2],
-      [1, 3],
-    ]);
+    expect(outline(root)).toBe(`document 1:1-1:18
+  paragraph 1:1-1:18
+    strike 1:1-1:4
+      text 1:2-1:3 "Hi"
+    text 1:5-1:9 " and "
+    strike 1:10-1:18
+      text 1:12-1:16 "there"`);
     expect(renderer.render(root)).toBe('<p><del>Hi</del> and <del>there</del></p>\n');
   });
 
@@ -93,28 +83,15 @@ describe('strikethrough', () => {
 
   it('nested delimiters (with emphasis)', () => {
     const root = reader.parse('~~*Hello*~~**~~World~~**');
-    const para = root.firstChild!;
-    const strike1 = para.firstChild!;
-    const emph = strike1.firstChild!;
-    const strong = strike1.next!;
-    const strike2 = strong.firstChild!;
 
-    expect(strike1.sourcepos).toEqual([
-      [1, 1],
-      [1, 11],
-    ]);
-    expect(emph.sourcepos).toEqual([
-      [1, 3],
-      [1, 9],
-    ]);
-    expect(strong.sourcepos).toEqual([
-      [1, 12],
-      [1, 24],
-    ]);
-    expect(strike2.sourcepos).toEqual([
-      [1, 14],
-      [1, 22],
-    ]);
+    expect(outline(root)).toBe(`document 1:1-1:24
+  paragraph 1:1-1:24
+    strike 1:1-1:11
+      emph 1:3-1:9
+        text 1:4-1:8 "Hello"
+    strong 1:12-1:24
+      strike 1:14-1:22
+        text 1:16-1:20 "World"`);
 
     const html = renderer.render(root);
 

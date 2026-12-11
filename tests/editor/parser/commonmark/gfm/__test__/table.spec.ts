@@ -1,127 +1,32 @@
 import { Parser } from '@/parser/commonmark/blocks';
 import { Renderer } from '@/parser/html/renderer';
-import { convertToArrayTree } from '../../__test__/helper';
-import { BlockNode, TableNode } from '@/parser/commonmark/node';
+import { outline } from '../../__test__/helper';
+import { TableNode } from '@/parser/commonmark/node';
 
 const reader = new Parser();
 const renderer = new Renderer();
 
-// Shortcut function to prevent prettier from adding linebreak beetween nested arrays
-const pos = (a: number, b: number, c: number, d: number) => [
-  [a, b],
-  [c, d],
-];
-
 describe('table', () => {
   it('basic', () => {
     const root = reader.parse('  a |  b\n --| ---\n|  c |  |\n\n e');
-    const result = convertToArrayTree(root, [
-      'type',
-      'sourcepos',
-      'stringContent',
-      'literal',
-    ] as (keyof BlockNode)[]);
-
-    expect(result).toEqual({
-      type: 'document',
-      sourcepos: pos(1, 1, 5, 2),
-      children: [
-        {
-          type: 'table',
-          sourcepos: pos(1, 3, 3, 9),
-          children: [
-            {
-              type: 'tableHead',
-              sourcepos: pos(1, 3, 2, 8),
-              children: [
-                {
-                  type: 'tableRow',
-                  sourcepos: pos(1, 3, 1, 8),
-                  children: [
-                    {
-                      type: 'tableCell',
-                      sourcepos: pos(1, 3, 1, 4),
-                      children: [
-                        {
-                          type: 'text',
-                          literal: 'a',
-                          sourcepos: pos(1, 3, 1, 3),
-                        },
-                      ],
-                    },
-                    {
-                      type: 'tableCell',
-                      sourcepos: pos(1, 6, 1, 8),
-                      children: [
-                        {
-                          type: 'text',
-                          literal: 'b',
-                          sourcepos: pos(1, 8, 1, 8),
-                        },
-                      ],
-                    },
-                  ],
-                },
-                {
-                  type: 'tableDelimRow',
-                  sourcepos: pos(2, 2, 2, 8),
-                  children: [
-                    {
-                      type: 'tableDelimCell',
-                      stringContent: '--',
-                      sourcepos: pos(2, 2, 2, 3),
-                    },
-                    {
-                      type: 'tableDelimCell',
-                      stringContent: '---',
-                      sourcepos: pos(2, 5, 2, 8),
-                    },
-                  ],
-                },
-              ],
-            },
-            {
-              type: 'tableBody',
-              sourcepos: pos(3, 1, 3, 9),
-              children: [
-                {
-                  type: 'tableRow',
-                  sourcepos: pos(3, 1, 3, 9),
-                  children: [
-                    {
-                      type: 'tableCell',
-                      sourcepos: pos(3, 2, 3, 5),
-                      children: [
-                        {
-                          type: 'text',
-                          literal: 'c',
-                          sourcepos: pos(3, 4, 3, 4),
-                        },
-                      ],
-                    },
-                    {
-                      type: 'tableCell',
-                      sourcepos: pos(3, 7, 3, 8),
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          type: 'paragraph',
-          sourcepos: pos(5, 2, 5, 2),
-          children: [
-            {
-              type: 'text',
-              sourcepos: pos(5, 2, 5, 2),
-              literal: 'e',
-            },
-          ],
-        },
-      ],
-    });
+    expect(outline(root)).toBe(`document 1:1-5:2
+  table 1:3-3:9
+    tableHead 1:3-2:8
+      tableRow 1:3-1:8
+        tableCell 1:3-1:4
+          text 1:3-1:3 "a"
+        tableCell 1:6-1:8
+          text 1:8-1:8 "b"
+      tableDelimRow 2:2-2:8
+        tableDelimCell 2:2-2:3 "--"
+        tableDelimCell 2:5-2:8 "---"
+    tableBody 3:1-3:9
+      tableRow 3:1-3:9
+        tableCell 3:2-3:5
+          text 3:4-3:4 "c"
+        tableCell 3:7-3:8
+  paragraph 5:2-5:2
+    text 5:2-5:2 "e"`);
 
     const html = renderer.render(root);
     const output = [
@@ -133,22 +38,27 @@ describe('table', () => {
 
   it('preceded by non-empty line', () => {
     const input = ['Hello', 'World', '| a | b |', '| - | - |', '| c | d |'].join('\n');
-    const root = reader.parse(input);
-    const result = convertToArrayTree(root, ['type', 'sourcepos'] as (keyof BlockNode)[]);
-
-    expect(result).toMatchObject({
-      type: 'document',
-      children: [
-        {
-          type: 'paragraph',
-          sourcepos: pos(1, 1, 2, 5),
-        },
-        {
-          type: 'table',
-          sourcepos: pos(3, 1, 5, 9),
-        },
-      ],
-    });
+    expect(outline(reader.parse(input))).toBe(`document 1:1-5:9
+  paragraph 1:1-2:5
+    text 1:1-1:5 "Hello"
+    softbreak 1:6-1:6
+    text 2:1-2:5 "World"
+  table 3:1-5:9
+    tableHead 3:1-4:9
+      tableRow 3:1-3:9
+        tableCell 3:2-3:4
+          text 3:3-3:3 "a"
+        tableCell 3:6-3:8
+          text 3:7-3:7 "b"
+      tableDelimRow 4:1-4:9
+        tableDelimCell 4:2-4:4 "-"
+        tableDelimCell 4:6-4:8 "-"
+    tableBody 5:1-5:9
+      tableRow 5:1-5:9
+        tableCell 5:2-5:4
+          text 5:3-5:3 "c"
+        tableCell 5:6-5:8
+          text 5:7-5:7 "d"`);
   });
 
   it('with aligns', () => {

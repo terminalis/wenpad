@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { editor, expectDraftSaved, fileAction, home, newFile, rememberFolder, savedDraft, seedDrafts } from './kit';
+import { editor, expectDraftSaved, fileAction, home, newFile, openText, rememberFolder, savedDraft, seedDrafts, renameTo } from './kit';
 
 test("Home's editor snippet sits well clear of the welcome words and buttons at every width", async ({
   page,
@@ -171,8 +171,7 @@ test('Rename… on Home renames a file kept only in WenPad, and its type follows
   await fileAction(page, 'notes', 'Rename…');
   const dialog = page.getByRole('dialog', { name: 'Rename file', exact: true });
   await expect(dialog.getByLabel('File name')).toHaveValue('notes');
-  await dialog.getByLabel('File name').fill('notes.txt');
-  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await renameTo(page, 'notes.txt');
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('#recent .recent-row').filter({ hasText: 'notes.txt' }).locator('.file-tile')).toHaveText('TXT');
   await expect(page.locator(`#recent-actions-${id}`)).toBeFocused();
@@ -194,6 +193,21 @@ test('Remove on Home warns that a file kept only in WenPad is deleted, then focu
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.locator('#recent .recent-open')).toHaveText(['One', 'Three']);
   await expect(page.locator('#recent').getByRole('button', { name: 'Actions for Three', exact: true })).toBeFocused();
+});
+
+test('Remove on Home also takes an open file out of Open Files', async ({ page }) => {
+  await newFile(page);
+  await editor(page).fill('only here');
+  await openText(page, 'A', 'a.md');
+  const open = page.locator('#open-documents .open-document-name');
+  await expect(open).toHaveText(['Untitled file', 'a.md']);
+  await home(page);
+  await fileAction(page, 'Untitled file', 'Remove');
+  await page.getByRole('dialog', { name: 'Remove Untitled file?', exact: true })
+    .getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.locator('#recent .recent-open')).toHaveText(['a.md']);
+  await page.locator('#recent').getByRole('button', { name: 'a.md', exact: true }).click();
+  await expect(open).toHaveText(['a.md']);
 });
 
 test("Home's logo and name link to Home", async ({ page }) => {

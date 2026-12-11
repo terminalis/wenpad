@@ -1,22 +1,21 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { OpenDocument } from '../../src/documents/open-document';
 import { addFile, addFolder } from '../../src/sources/registry';
 import type { FolderSource } from '../../src/sources/folder';
 import { DesktopDirectoryHandle, DesktopFileHandle } from '../../src/native/files';
-import { useGit, type Git, type Outcome } from '../../src/native/git';
+import type { Git, Outcome } from '../../src/native/git';
 import { setCommitTemplate } from '../../src/native/messages';
 import { changed, outcomeText, saveAll, useDialogs } from '../../src/native/save';
 import type { SaveAnswer, SaveGroup } from '../../src/native/save-dialog';
-import { noticeText, octocat, useDom, useGitHubStand } from './stand-ins';
+import { noticeText, octocat, openDocument, useDom, useGitHubStand, useGitStand } from './stand-ins';
 
 let work: FolderSource, loose: string;
 const commits: [string, string[], string][] = [];
 let outcomes: Outcome[] = [];
-const doc = (sourceId: string, path: string, before: string, after: string) => ({
-  title: path, session: { id: path, identity: { kind: 'source', sourceId, path }, current: { source: after, revision: 1 } },
-  localBaseline: { source: before, revision: 0 },
-}) as unknown as OpenDocument;
+const commit: Git['commit'] = async (root, paths, message) => {
+  commits.push([root, paths, message]);
+  return outcomes.shift() ?? { kind: 'committed', hooks: false, leftOut: [] };
+};
 const tools = (written = true) => ({ write: vi.fn(async () => written), report: vi.fn() });
 let shown: SaveGroup[][] = [];
 const answer = (value: (groups: SaveGroup[]) => SaveAnswer) =>
@@ -29,26 +28,20 @@ beforeEach(async () => {
   commits.length = 0;
   shown = [];
   outcomes = [];
-  useGit({
-    repositories: async (folder: string) => (folder === '/work' ? [''] : []),
-    commit: async (root: string, paths: string[], message: string) => {
-      commits.push([root, paths, message]);
-      return outcomes.shift() ?? { kind: 'committed', hooks: false, leftOut: [] };
-    },
-  } as unknown as Git);
+  useGitStand({ commit });
   useGitHubStand();
 });
 
 test('saving a file outside any repository is left to WenPad', async () => {
   answer(() => 'cancel');
-  expect(await saveAll([doc(loose, 'b.md', 'a', 'b')], 'save', tools())).toBeNull();
+  expect(await saveAll([openDocument(loose, 'b.md', 'a', 'b')], 'save', tools())).toBeNull();
   expect(shown).toEqual([]);
 });
 
 test('saving a repository file writes it and commits it with the message from the dialog', async () => {
   answer(groups => new Map([[groups[0].place!.root, 'My words']]));
   const t = tools();
-  const notes = doc(work.id, 'notes.md', '# Intro\nold\n', '# Intro\nnew\n');
+  const notes = openDocument(work.id, 'notes.md', '# Intro\nold\n', '# Intro\nnew\n');
   expect(await saveAll([notes], 'save', t)).toBe('saved');
   expect(shown[0][0].message).toBe('Edit Intro in notes.md');
   expect(t.write).toHaveBeenCalledWith(notes);
@@ -59,7 +52,7 @@ test('saving a repository file writes it and commits it with the message from th
 test('an emptied message falls back to the described one, and added images go with the next save', async () => {
   await changed(work, { kind: 'create', path: 'img/a.png' });
   answer(groups => new Map([[groups[0].place!.root, '']]));
-  await saveAll([doc(work.id, 'notes.md', 'x\n', 'y\n')], 'save', tools());
+  await saveAll([openDocument(work.id, 'notes.md', 'x\n', 'y\n')], 'save', tools());
   expect(commits).toEqual([['/work', ['notes.md', 'img/a.png'], 'Edit notes.md; add img/a.png']]);
 });
 
@@ -67,7 +60,7 @@ test('when git has no author, WenPad asks once and commits again with the answer
   outcomes = [{ kind: 'refused', reason: 'identity' }];
   answer(groups => new Map([[groups[0].place!.root, 'Edit']]));
   const t = tools();
-  await saveAll([doc(work.id, 'notes.md', 'x', 'y')], 'save', t);
+  await saveAll([openDocument(work.id, 'notes.md', 'x', 'y')], 'save', t);
   expect(commits).toHaveLength(2);
   expect(t.report).toHaveBeenCalledWith(expect.anything(), '');
 });
@@ -75,7 +68,7 @@ test('when git has no author, WenPad asks once and commits again with the answer
 test('quitting asks about repository and other files together; Don\'t save writes nothing', async () => {
   answer(() => 'discard');
   const t = tools();
-  const result = await saveAll([doc(loose, 'b.md', 'a', 'b'), doc(work.id, 'notes.md', 'x', 'y')], 'quit', t);
+  const result = await saveAll([openDocument(loose, 'b.md', 'a', 'b'), openDocument(work.id, 'notes.md', 'x', 'y')], 'quit', t);
   expect(result).toBe('discarded');
   expect(shown[0].map(group => group.place?.name ?? 'Other files')).toEqual(['work', 'Other files']);
   expect(t.write).not.toHaveBeenCalled();
@@ -84,7 +77,7 @@ test('quitting asks about repository and other files together; Don\'t save write
 test("a workflow file this sign-in can't change is written but left out of the commit, saying why", async () => {
   answer(groups => new Map([[groups[0].place!.root, 'Edit']]));
   const t = tools();
-  const workflow = doc(work.id, '.github/workflows/ci.yml', 'a', 'b'), notes = doc(work.id, 'notes.md', 'x', 'y');
+  const workflow = openDocument(work.id, '.github/workflows/ci.yml', 'a', 'b'), notes = openDocument(work.id, 'notes.md', 'x', 'y');
   await saveAll([workflow, notes], 'save', t);
   expect(shown[0][0].workflow).toEqual(['.github/workflows/ci.yml']);
   expect(t.write).toHaveBeenCalledWith(workflow);
@@ -96,7 +89,7 @@ test("a workflow file this sign-in can't change is written but left out of the c
 test('a save of only workflow files left out makes no commit', async () => {
   answer(groups => new Map([[groups[0].place!.root, 'Edit']]));
   const t = tools();
-  const workflow = doc(work.id, '.github/workflows/ci.yml', 'a', 'b');
+  const workflow = openDocument(work.id, '.github/workflows/ci.yml', 'a', 'b');
   await saveAll([workflow], 'save', t);
   expect(commits).toEqual([]);
   expect(t.report).toHaveBeenCalledWith(workflow, 'Not committed: '
@@ -106,16 +99,16 @@ test('a save of only workflow files left out makes no commit', async () => {
 test('workflow files are committed with a sign-in that allows them, or when the remote is elsewhere', async () => {
   answer(groups => new Map([[groups[0].place!.root, 'Edit']]));
   useGitHubStand({ account: vi.fn(async () => ({ ...octocat, scopes: ['repo', 'workflow'] })) });
-  await saveAll([doc(work.id, '.github/workflows/ci.yml', 'a', 'b')], 'save', tools());
+  await saveAll([openDocument(work.id, '.github/workflows/ci.yml', 'a', 'b')], 'save', tools());
   useGitHubStand({ remote: vi.fn(async () => ({ remotes: true, url: 'https://gitlab.com/owner/work.git', github: false, unsent: [] })) });
-  await saveAll([doc(work.id, '.github/workflows/ci.yml', 'b', 'c')], 'save', tools());
+  await saveAll([openDocument(work.id, '.github/workflows/ci.yml', 'b', 'c')], 'save', tools());
   expect(shown.map(groups => groups[0].workflow)).toEqual([[], []]);
   expect(commits.map(([, paths]) => paths)).toEqual([['.github/workflows/ci.yml'], ['.github/workflows/ci.yml']]);
 });
 
 test('a file that could not be written is not committed, and the save counts as cancelled', async () => {
   answer(groups => new Map([[groups[0].place!.root, 'Edit']]));
-  expect(await saveAll([doc(work.id, 'notes.md', 'x', 'y')], 'save', tools(false))).toBe('cancelled');
+  expect(await saveAll([openDocument(work.id, 'notes.md', 'x', 'y')], 'save', tools(false))).toBe('cancelled');
   expect(commits).toEqual([]);
 });
 
@@ -150,19 +143,13 @@ test('an image waiting for its document\'s save stays out of a rename and goes w
   await changed(work, { kind: 'move', from: 'a.md', to: 'b.md' });
   expect(commits).toEqual([['/work', ['a.md', 'b.md'], 'Rename a.md to b.md']]);
   answer(groups => new Map([[groups[0].place!.root, 'Edit']]));
-  await saveAll([doc(work.id, 'notes.md', 'x', 'y')], 'save', tools());
+  await saveAll([openDocument(work.id, 'notes.md', 'x', 'y')], 'save', tools());
   expect(commits[1]).toEqual(['/work', ['notes.md', 'img/a.png'], 'Edit']);
 });
 
 test('a move out of a repository commits the removal there', async () => {
   const both = await addFolder(new DesktopDirectoryHandle('/both'));
-  useGit({
-    repositories: async () => ['notes'],
-    commit: async (root: string, paths: string[], message: string) => {
-      commits.push([root, paths, message]);
-      return { kind: 'committed', hooks: false, leftOut: [] };
-    },
-  } as unknown as Git);
+  useGitStand({ repositories: async () => ['notes'], commit });
   await changed(both, { kind: 'move', from: 'notes/a.md', to: 'plain/a.md' });
   expect(commits).toEqual([['/both/notes', ['a.md'], 'Delete a.md']]);
 });
@@ -182,7 +169,7 @@ test('the outcome says only what needs attention', () => {
 test("the save dialog's message starts from the template in Preferences", async () => {
   setCommitTemplate('Notes {date}: {changes}');
   answer(groups => new Map([[groups[0].place!.root, '']]));
-  await saveAll([doc(work.id, 'notes.md', 'x\n', 'y\n')], 'save', tools());
+  await saveAll([openDocument(work.id, 'notes.md', 'x\n', 'y\n')], 'save', tools());
   expect(shown[0][0].message).toMatch(/^Notes \d{4}-\d{2}-\d{2}: Edit notes\.md$/);
   setCommitTemplate('{changes}');
 });

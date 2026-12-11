@@ -1,6 +1,6 @@
 import { Parser } from '@/parser/commonmark/blocks';
 import { Renderer } from '@/parser/html/renderer';
-import { pos } from '../../__test__/helper';
+import { outline } from '../../__test__/helper';
 
 const reader = new Parser();
 const renderer = new Renderer();
@@ -12,44 +12,20 @@ const todo = box(false, 'Not completed', '[ ]');
 describe('Task list item', () => {
   it('Parse', () => {
     const root = reader.parse(['- [ ] Item1', '-  [x] Item2', '-   [X]  Item3'].join('\n'));
-    expect(root).toMatchObject({
-      firstChild: {
-        type: 'list',
-        firstChild: {
-          type: 'item',
-          listData: {
-            task: true,
-            checked: false,
-          },
-          firstChild: {
-            type: 'paragraph',
-            sourcepos: pos(1, 7, 1, 11),
-          },
-          next: {
-            type: 'item',
-            listData: {
-              task: true,
-              checked: true,
-            },
-            firstChild: {
-              type: 'paragraph',
-              sourcepos: pos(2, 8, 2, 12),
-            },
-            next: {
-              type: 'item',
-              listData: {
-                task: true,
-                checked: true,
-              },
-              firstChild: {
-                type: 'paragraph',
-                sourcepos: pos(3, 10, 3, 14),
-              },
-            },
-          },
-        },
-      },
-    });
+    expect(outline(root)).toBe(`document 1:1-3:14
+  list 1:1-3:14
+    item 1:1-1:11
+      paragraph 1:7-1:11
+        text 1:7-1:11 "Item1"
+    item 2:1-2:12
+      paragraph 2:8-2:12
+        text 2:8-2:12 "Item2"
+    item 3:1-3:14
+      paragraph 3:10-3:14
+        text 3:10-3:14 "Item3"`);
+    expect(renderer.render(root)).toBe(
+      `<ul>\n<li>${todo} Item1</li>\n<li>${done} Item2</li>\n<li>${done} Item3</li>\n</ul>\n`,
+    );
   });
 
   // https://github.github.com/gfm/#example-279

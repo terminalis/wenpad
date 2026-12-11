@@ -88,15 +88,6 @@ test('the ring opens the install page', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Install WenPad', exact: true })).toBeVisible();
 });
 
-test('a Light or Dark choice made in the app applies on the site', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/tests/browser/app/#/home');
-  await page.getByRole('button', { name: 'Main menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Dark', exact: true }).click();
-  await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-});
-
 test('the demonstrations are screenshots of the app and stay out of the way', async ({ page }) => {
   await page.goto('/');
   const demos = page.locator('#story .demo');

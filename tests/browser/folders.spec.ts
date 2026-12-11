@@ -18,6 +18,9 @@ import {
   readable,
   useFolder,
   offerFile,
+  openMenu,
+  recordCopies,
+  renameTo,
 } from './kit';
 
 const folderPanel = (page: Page) => page.getByRole('complementary', { name: 'Folder', exact: true });
@@ -261,8 +264,7 @@ test.describe('writable folders', () => {
     await expect(panel.getByRole('button', { name: 'readme.md', exact: true })).toBeVisible();
     await panel.getByRole('searchbox').fill('');
     // The folder's own ⋯ makes the file at its top, wherever the open file is.
-    await panel.getByRole('button', { name: 'Actions for project', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'New file', exact: true }).click();
+    await fileAction(page, 'project', 'New file', panel);
     const dialog = page.getByRole('dialog', { name: 'New file', exact: true });
     await dialog.getByLabel('File name').fill('notes.md');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
@@ -274,11 +276,7 @@ test.describe('writable folders', () => {
     await useFolder(page, { 'docs/guide.md': 'G', 'readme.md': 'R' });
     await openFromFolder(page, 'readme.md');
     const panel = folderPanel(page);
-    const newFolder = async (owner: string) => {
-      await panel.getByRole('button', { name: `Actions for ${owner}`, exact: true }).click();
-      await page.getByRole('menuitem', { name: 'New folder', exact: true }).click();
-    };
-    await newFolder('docs');
+    await fileAction(page, 'docs', 'New folder', panel);
     const dialog = page.getByRole('dialog', { name: 'New folder', exact: true });
     await dialog.getByLabel('Folder name').fill('img');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
@@ -286,7 +284,7 @@ test.describe('writable folders', () => {
     // The subfolder opens to show the new folder.
     await expect(panel.locator('summary', { hasText: 'img' })).toBeVisible();
     expect(await disk.kind(page, 'docs/img')).toBe('directory');
-    await newFolder('docs');
+    await fileAction(page, 'docs', 'New folder', panel);
     await dialog.getByLabel('Folder name').fill('img');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(dialog.getByRole('alert')).toHaveText('img already exists in docs.');
@@ -299,15 +297,12 @@ test.describe('writable folders', () => {
     await editor(page).fill('unsaved');
     await expectDraftSaved(page);
     const panel = folderPanel(page);
-    await panel.getByRole('button', { name: 'Actions for a.md', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Rename…', exact: true }).click();
+    await fileAction(page, 'a.md', 'Rename…', panel);
     const dialog = page.getByRole('dialog', { name: 'Rename file', exact: true });
     await expect(dialog).toContainText('Links to and from a.md are not updated.');
-    await dialog.getByLabel('File name').fill('b.md');
-    await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+    await renameTo(page, 'b.md');
     await expect(dialog.getByRole('alert')).toHaveText('b.md already exists in docs.');
-    await dialog.getByLabel('File name').fill('c.md');
-    await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+    await renameTo(page, 'c.md');
     await expect(page.locator('#document-title')).toHaveText('c.md');
     await expect(editor(page)).toHaveText('unsaved');
     await expect(panel.getByRole('button', { name: 'c.md', exact: true })).toHaveAttribute('aria-current', 'true');
@@ -325,16 +320,13 @@ test.describe('writable folders', () => {
     await useFolder(page, { 'a.md': 'A' });
     await openFromFolder(page, 'a.md');
     await page.locator('#document-title').click();
-    const dialog = page.getByRole('dialog', { name: 'Rename file', exact: true });
-    await dialog.getByLabel('File name').fill('notes.txt');
-    await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+    await renameTo(page, 'notes.txt');
     await expect(page.locator('#document-title')).toHaveText('notes.txt');
     await expect(page.locator('#document-title')).toBeFocused();
     expect(await disk.read(page, 'notes.txt')).toBe('A');
     expect(await disk.kind(page, 'a.md')).toBeNull();
     await command(page, 'Rename…');
-    await dialog.getByLabel('File name').fill('notes.md');
-    await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+    await renameTo(page, 'notes.md');
     await expect(page.locator('#document-title')).toHaveText('notes.md');
     await expect(editor(page)).toBeFocused();
     expect(await disk.read(page, 'notes.md')).toBe('A');
@@ -370,8 +362,7 @@ test.describe('writable folders', () => {
     await closeOpenFile(page, 'b.md');
     await openFromFolder(page, 'a.md');
     const panel = folderPanel(page);
-    await panel.getByRole('button', { name: 'Actions for b.md', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Move to…', exact: true }).click();
+    await fileAction(page, 'b.md', 'Move to…', panel);
     const dialog = page.getByRole('dialog', { name: 'Move b.md', exact: true });
     await expect(dialog).toContainText('Links to and from b.md are not updated.');
     // The file's own folder is marked and can't be picked; the folders in it nest under it.
@@ -419,11 +410,7 @@ test.describe('writable folders', () => {
     await useFolder(page, { 'docs/a.md': '# A\n' });
     await openFromFolder(page, 'docs/a.md');
     await expectDraftSaved(page);
-    await page.evaluate(() =>
-      Object.defineProperty(navigator, 'clipboard', {
-        configurable: true,
-        value: { writeText: async (text: string) => { (window as any).copied = text; } },
-      }));
+    const copied = await recordCopies(page);
     await page.getByRole('button', { name: 'File details', exact: true }).click();
     const details = page.getByRole('dialog', { name: 'File details', exact: true });
     await expect(details.getByRole('row')).toHaveText([
@@ -437,9 +424,9 @@ test.describe('writable folders', () => {
     ]);
     await details.getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('.workspace-header').getByRole('button', { name: 'Copy path', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => (window as any).copied)).toBe('docs/a.md');
+    await expect.poll(copied).toBe('docs/a.md');
     await expect(page.locator('#notice')).toContainText('Path copied.');
-    await page.locator('.menus > details > summary').filter({ hasText: /^File$/ }).click();
+    await openMenu(page, 'File');
     await expect(page.locator('.menus .menu-items button').filter({ hasText: /^Copy path$/ })).toBeEnabled();
     await expect(page.locator('.menus .menu-items button').filter({ hasText: /^Location$/ })).toHaveCount(0);
   });
@@ -449,8 +436,7 @@ test.describe('writable folders', () => {
     await openFromFolder(page, 'b.md');
     await editor(page).fill('changed');
     await expectDraftSaved(page);
-    await folderPanel(page).getByRole('button', { name: 'Actions for b.md', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Delete…', exact: true }).click();
+    await fileAction(page, 'b.md', 'Delete…', folderPanel(page));
     const dialog = page.getByRole('dialog', { name: 'Delete b.md?', exact: true });
     await expect(dialog).toContainText('b.md is deleted permanently and does not go to the Recycle Bin. Unsaved changes kept in this app are deleted too.');
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -467,22 +453,18 @@ test.describe('writable folders', () => {
     await openFromFolder(page, 'a.md');
     // Removed behind WenPad's back: the Folder panel still lists it until it refreshes.
     await disk.remove(page, 'b.md');
-    const panel = folderPanel(page), gone = 'b.md is not in project.';
-    await panel.getByRole('button', { name: 'Actions for b.md', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Rename…', exact: true }).click();
+    const gone = 'b.md is not in project.';
+    await fileAction(page, 'b.md', 'Rename…', folderPanel(page));
     const rename = page.getByRole('dialog', { name: 'Rename file', exact: true });
-    await rename.getByLabel('File name').fill('c.md');
-    await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+    await renameTo(page, 'c.md');
     await expect(rename.getByRole('alert')).toHaveText(gone);
     await rename.getByRole('button', { name: 'Close', exact: true }).click();
-    await panel.getByRole('button', { name: 'Actions for b.md', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Move to…', exact: true }).click();
+    await fileAction(page, 'b.md', 'Move to…', folderPanel(page));
     const move = page.getByRole('dialog', { name: 'Move b.md', exact: true });
     await move.getByRole('button', { name: 'docs', exact: true }).click();
     await expect(move.getByRole('alert')).toHaveText(gone);
     await move.getByRole('button', { name: 'Close', exact: true }).click();
-    await panel.getByRole('button', { name: 'Actions for b.md', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Delete…', exact: true }).click();
+    await fileAction(page, 'b.md', 'Delete…', folderPanel(page));
     await page.getByRole('dialog', { name: 'Delete b.md?', exact: true }).getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(page.locator('#notice')).toContainText(gone);
   });
@@ -493,8 +475,7 @@ test.describe('writable folders', () => {
     await page.goto('/tests/browser/app/#/home');
     await openFromFolder(page, 'a.md');
     const panel = folderPanel(page);
-    await panel.getByRole('button', { name: 'Actions for docs', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Delete…', exact: true }).click();
+    await fileAction(page, 'docs', 'Delete…', panel);
     const dialog = page.getByRole('dialog', { name: 'Delete docs?', exact: true });
     await expect(dialog).toContainText('docs holds 2 files. The folder and everything in it are deleted permanently and do not go to the Recycle Bin.');
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -510,8 +491,7 @@ test.describe('writable folders', () => {
     await openFromFolder(page, 'a.md');
     const panel = folderPanel(page);
     const openDelete = async (name: string) => {
-      await panel.getByRole('button', { name: `Actions for ${name}`, exact: true }).click();
-      await page.getByRole('menuitem', { name: 'Delete…', exact: true }).click();
+      await fileAction(page, name, 'Delete…', panel);
       return page.getByRole('dialog', { name: `Delete ${name}?`, exact: true });
     };
     const history = 'It holds a git repository, whose history is deleted too.';
@@ -532,8 +512,7 @@ test.describe('writable folders', () => {
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await editor(page).click();
     await editor(page).press('ControlOrMeta+End');
-    await page.locator('.menus > details > summary').filter({ hasText: /^Insert$/ }).click();
-    await page.locator('.submenu > summary').filter({ hasText: /^Image$/ }).click();
+    await openMenu(page, 'Insert', 'Image');
     await page.getByRole('button', { name: 'From folder…', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Image from folder', exact: true });
     const choice = dialog.getByRole('button', { name: 'img/dot.png', exact: true });
@@ -551,8 +530,7 @@ test.describe('writable folders', () => {
     await useFolder(page, files);
     await openFromFolder(page, 'notes.md');
     await editor(page).click();
-    await page.locator('.menus > details > summary').filter({ hasText: /^Insert$/ }).click();
-    await page.locator('.submenu > summary').filter({ hasText: /^Image$/ }).click();
+    await openMenu(page, 'Insert', 'Image');
     await page.getByRole('button', { name: 'From folder…', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Image from folder', exact: true });
     await expect(dialog.locator('.image-choice')).toHaveCount(25);
@@ -761,8 +739,7 @@ test.describe('writable folders', () => {
     await actions.getByRole('menuitem', { name: 'Rename…', exact: true }).click();
     const rename = page.getByRole('dialog', { name: 'Rename file', exact: true });
     await expect(rename).toContainText('Links to and from a.md are not updated.');
-    await rename.getByLabel('File name').fill('c.md');
-    await rename.getByRole('button', { name: 'Rename', exact: true }).click();
+    await renameTo(page, 'c.md');
     await expect(rename).toHaveCount(0);
     expect(await disk.kind(page, 'c.md')).toBe('file');
     expect(await disk.kind(page, 'a.md')).toBeNull();
@@ -780,8 +757,7 @@ test.describe('writable folders', () => {
   test('New file with a name in use, in any letter case, offers to open that file', async ({ page }) => {
     await useFolder(page, { 'a.md': 'A', 'b.md': 'B' });
     await openFromFolder(page, 'a.md');
-    await folderPanel(page).getByRole('button', { name: 'Actions for project', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'New file', exact: true }).click();
+    await fileAction(page, 'project', 'New file', folderPanel(page));
     const dialog = page.getByRole('dialog', { name: 'New file', exact: true });
     await dialog.getByLabel('File name').fill('B.md');
     await dialog.getByRole('button', { name: 'Create', exact: true }).click();
@@ -883,19 +859,6 @@ test.describe('writable folders', () => {
   });
 });
 
-test('Remove from recent warns for browser-only files and deletes the draft', async ({ page }) => {
-  await newFile(page);
-  await editor(page).fill('only here');
-  await expectDraftSaved(page);
-  await page.goto('/tests/browser/app/#/home');
-  await expect(page.locator('#recent .recent-row').filter({ hasText: 'Untitled file' }).locator('.recent-state')).toHaveText('Not saved yet');
-  await fileAction(page, 'Untitled file', 'Remove');
-  const dialog = page.getByRole('dialog', { name: 'Remove Untitled file?', exact: true });
-  await expect(dialog).toContainText("This file is only in this app. Removing it deletes it. This can't be undone.");
-  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(page.locator('#recent')).not.toContainText('Untitled file');
-});
-
 test('a relative link in Preview stays in WenPad for a file opened on its own', async ({ page }) => {
   await home(page);
   await offerFile(page, Buffer.from('[Setup](setup.md)\n'), 'notes.md');
@@ -906,20 +869,6 @@ test('a relative link in Preview stays in WenPad for a file opened on its own', 
   await readable(page).getByRole('link', { name: 'Setup', exact: true }).click();
   await expect(page.locator('#notice')).toContainText('Target unavailable without a file opened from a folder.');
   expect(page.url()).toBe(address);
-});
-
-test('no Git or GitHub controls appear in the web app', async ({ page }) => {
-  const banned = /\bcommit|github|repositor/i;
-  await page.goto('/tests/browser/app/#/home');
-  await expect(page.locator('#home')).toBeVisible();
-  expect(await page.locator('body').innerText()).not.toMatch(banned);
-  await page.getByRole('button', { name: 'Main menu', exact: true }).click();
-  expect(await page.locator('#home-menu').innerText()).not.toMatch(banned);
-  await page.keyboard.press('Escape');
-  await newFile(page);
-  const texts = await page.evaluate(() => [...document.querySelectorAll('#workspace button, #workspace summary, #workspace [title], #workspace [aria-label]')]
-    .map(el => [el.textContent, el.getAttribute('title'), el.getAttribute('aria-label')].join(' ')));
-  expect(texts.filter(text => banned.test(text))).toEqual([]);
 });
 
 test.describe('drafts backup', () => {

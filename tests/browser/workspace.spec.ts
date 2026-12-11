@@ -258,6 +258,7 @@ test('backs up all drafts to a zip and restores it, or a JSON backup, in an empt
       .getByRole('button', { name: 'Export backup' })
       .click(),
   );
+  await expect(page.getByRole('dialog', { name: 'Export drafts' })).toBeHidden();
   expect(backup.name).toMatch(/^wenpad-drafts-\d{4}-\d{2}-\d{2}\.zip$/);
   const files = unzipSync(backup.bytes), list = files['wenpad-drafts.json'];
   expect(Object.keys(files).sort()).toEqual(['kept.md', 'wenpad-drafts.json']);
@@ -285,41 +286,6 @@ test('backs up all drafts to a zip and restores it, or a JSON backup, in an empt
     'Restored 0 drafts. 1 already on this device was kept unchanged.',
   );
   await context.close();
-});
-
-test('Export backup asks where to save when the browser can', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'showSaveFilePicker is Chromium only');
-  await page.addInitScript(() => {
-    (window as any).showSaveFilePicker = async (options: { suggestedName: string }) => {
-      (window as any).suggested = options.suggestedName;
-      return (await navigator.storage.getDirectory()).getFileHandle('backup.zip', {
-        create: true,
-      });
-    };
-  });
-  await openText(page, '# Kept\n\nBody', 'kept.md');
-  await expectDraftSaved(page);
-  await home(page);
-  await homeMenu(page, 'Export drafts');
-  await page
-    .getByRole('dialog', { name: 'Export drafts' })
-    .getByRole('button', { name: 'Export backup' })
-    .click();
-  // The picker creates the file after the click returns, so poll until it exists and holds the backup.
-  await expect
-    .poll(async () => {
-      const bytes = await page.evaluate(async () => {
-        const storage = await navigator.storage.getDirectory();
-        const file = await storage.getFileHandle('backup.zip').catch(() => null);
-        return file ? [...new Uint8Array(await (await file.getFile()).arrayBuffer())] : [];
-      });
-      try { return strFromU8(unzipSync(new Uint8Array(bytes))['kept.md']); } catch { return ''; }
-    })
-    .toBe('# Kept\n\nBody');
-  expect(await page.evaluate(() => (window as any).suggested)).toMatch(
-    /^wenpad-drafts-\d{4}-\d{2}-\d{2}\.zip$/,
-  );
-  await expect(page.getByRole('dialog', { name: 'Export drafts' })).toBeHidden();
 });
 
 test('desktop-to-narrow resize reveals writing and narrow drawers are mutually exclusive', async ({

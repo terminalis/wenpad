@@ -198,8 +198,7 @@ test('heading links and symbols insert through their dialogs; elements and snipp
   await menuAction(page, 'Function (typescript)');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await source(page)).toContain('function example(): void');
-  await page.locator('.menus > details > summary').filter({ hasText: /^Insert$/ }).click();
-  await page.locator('.submenu > summary').filter({ hasText: /^Image$/ }).click();
+  await openMenu(page, 'Insert', 'Image');
   await expect(page.getByRole('button', { name: 'From folder…', exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'GitHub references…', exact: true }),

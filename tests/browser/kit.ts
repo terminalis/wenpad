@@ -150,6 +150,43 @@ export async function tool(page: Page, id: string) {
 
 export const cancelNextSave = (page: Page) => page.evaluate(() => (window as any).testDisk.cancelNextSave());
 
+/** Keeps what the page copies from now on; the returned function reads it. */
+export async function recordCopies(page: Page) {
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => { (window as any).copied = text; } },
+    }));
+  return () => page.evaluate(() => (window as any).copied as string);
+}
+
+/** Saves after the next page load go to memory, and the first one waits for release(). */
+export async function heldSave(page: Page) {
+  await page.addInitScript(() => {
+    const state = { files: [] as string[], release: null as null | (() => void) };
+    (window as any).heldSave = state;
+    (window as any).showSaveFilePicker = async () => {
+      const index = state.files.push('') - 1;
+      return {
+        name: 'Untitled file.md',
+        getFile: async () => new File([state.files[index]], 'Untitled file.md'),
+        createWritable: async () => {
+          let next = '';
+          return { write: async (blob: Blob) => { next = await blob.text(); }, close: async () => {
+            if (!state.release) await new Promise<void>(resolve => { state.release = resolve; });
+            state.files[index] = next;
+          }, abort: async () => {} };
+        },
+      };
+    };
+  });
+  return {
+    started: () => expect.poll(() => page.evaluate(() => !!(window as any).heldSave.release)).toBe(true),
+    release: () => page.evaluate(() => (window as any).heldSave.release()),
+    files: () => page.evaluate(() => (window as any).heldSave.files as string[]),
+  };
+}
+
 /** Runs trigger and returns the file it wrote, as named on disk. */
 export async function written(page: Page, trigger: () => Promise<unknown>) {
   const before = await page.evaluate(() => (window as any).testDisk.writes.length);
@@ -173,7 +210,14 @@ export async function holdModule(page: Page, glob: string) {
   return release;
 }
 
-/** Chooses an item from a file's ⋯ menu on Home, in Recently worked on unless `within` says otherwise. */
+/** Types a name into the open Rename file dialog and confirms it. */
+export async function renameTo(page: Page, name: string) {
+  const dialog = page.getByRole('dialog', { name: 'Rename file', exact: true });
+  await dialog.getByLabel('File name').fill(name);
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+}
+
+/** Chooses an item from a file or folder's ⋯ menu, in Home's Recently worked on unless `within` says otherwise. */
 export async function fileAction(page: Page, title: string, item: string, within = page.locator('#recent')) {
   await within.getByRole('button', { name: `Actions for ${title}`, exact: true }).click();
   await page.getByRole('menu', { name: `Actions for ${title}`, exact: true })

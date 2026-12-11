@@ -18,6 +18,7 @@ import {
   savedPreferences,
   setMode,
   source,
+  recordCopies,
 } from './kit';
 
 const bytes = async (page: Page) => (await written(page, () => command(page, 'Save'))).bytes;
@@ -242,23 +243,14 @@ test('email previews exact saved and draft snapshots and long copy fallback with
   await close(page, 'Email this draft');
   const long = '\ufeff' + 'complete 😀 source\r\n'.repeat(120);
   await openFile(page, long);
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: async (text: string) => {
-          (window as any).copied = text;
-        },
-      },
-    });
-  });
+  const copied = await recordCopies(page);
   await command(page, 'Email this draft');
   const d = dialog(page, 'Email this draft');
   await expect(d.locator('pre')).toHaveJSProperty('textContent', long);
   await expect(d.getByRole('button', { name: 'Open in mail app' })).toBeDisabled();
   await expect(d.locator('.dialog-hint')).toHaveText('Too long for a mail link. Copy the text into your mail app instead; nothing was cut.');
   await d.getByRole('button', { name: 'Copy text' }).click();
-  expect(await page.evaluate(() => (window as any).copied)).toBe(long);
+  expect(await copied()).toBe(long);
   await close(page, 'Email this draft');
   expect(await bytes(page)).toEqual(Buffer.from(long));
   await createFile(page);

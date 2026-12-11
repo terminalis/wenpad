@@ -1,7 +1,6 @@
 import { Parser } from '@/parser/commonmark/blocks';
 import { Renderer } from '@/parser/html/renderer';
-import { LinkNode } from '@/parser/commonmark/node';
-import { pos } from '../../__test__/helper';
+import { outline } from '../../__test__/helper';
 import { parseUrlLink, parseEmailLink } from '@/parser/commonmark/gfm/autoLinks';
 
 describe('parseUrlLink()', () => {
@@ -22,59 +21,21 @@ describe('parseUrlLink()', () => {
   });
 
   it('a scheme and a two-part domain are enough', () => {
-    expect(parseUrlLink('http://a.b')).toEqual([
-      {
-        text: 'http://a.b',
-        url: 'http://a.b',
-        range: [0, 9],
-      },
-    ]);
+    expect(parseUrlLink('http://a.b')).toEqual([{ text: 'http://a.b', url: 'http://a.b', range: [0, 9] }]);
   });
 
   it('domain preceeded by www is valid', () => {
-    expect(parseUrlLink('www.nhn.com')).toEqual([
-      {
-        text: 'www.nhn.com',
-        url: `http://www.nhn.com`,
-        range: [0, 10],
-      },
-    ]);
-
-    expect(parseUrlLink('Visit www.nhn.com Now!')).toEqual([
-      {
-        text: 'www.nhn.com',
-        url: `http://www.nhn.com`,
-        range: [6, 16],
-      },
-    ]);
+    expect(parseUrlLink('www.nhn.com')).toEqual([{ text: 'www.nhn.com', url: 'http://www.nhn.com', range: [0, 10] }]);
+    expect(parseUrlLink('Visit www.nhn.com Now!')).toEqual([{ text: 'www.nhn.com', url: 'http://www.nhn.com', range: [6, 16] }]);
   });
 
   it('domain preceeded by http(s):// is valid', () => {
-    expect(parseUrlLink('http://nhn.com')).toEqual([
-      {
-        text: 'http://nhn.com',
-        url: `http://nhn.com`,
-        range: [0, 13],
-      },
-    ]);
-
-    expect(parseUrlLink('https://nhn.com')).toEqual([
-      {
-        text: 'https://nhn.com',
-        url: `https://nhn.com`,
-        range: [0, 14],
-      },
-    ]);
+    expect(parseUrlLink('http://nhn.com')).toEqual([{ text: 'http://nhn.com', url: 'http://nhn.com', range: [0, 13] }]);
+    expect(parseUrlLink('https://nhn.com')).toEqual([{ text: 'https://nhn.com', url: 'https://nhn.com', range: [0, 14] }]);
   });
 
   it('zero or more non-space non-< characters may follow', () => {
-    expect(parseUrlLink('www.nhn.com/help<me')).toEqual([
-      {
-        text: 'www.nhn.com/help',
-        url: `http://www.nhn.com/help`,
-        range: [0, 15],
-      },
-    ]);
+    expect(parseUrlLink('www.nhn.com/help<me')).toEqual([{ text: 'www.nhn.com/help', url: 'http://www.nhn.com/help', range: [0, 15] }]);
   });
 
   it('tailing punctuation (?!,.:*_~) is not considered part of the link', () => {
@@ -128,48 +89,21 @@ describe('parseUrlLink()', () => {
 
   it('should handle multiple occurrences', () => {
     expect(parseUrlLink('Hello www.nhn.com and http://draft.com')).toEqual([
-      {
-        text: 'www.nhn.com',
-        url: 'http://www.nhn.com',
-        range: [6, 16],
-      },
-      {
-        text: 'http://draft.com',
-        url: 'http://draft.com',
-        range: [22, 37],
-      },
+      { text: 'www.nhn.com', url: 'http://www.nhn.com', range: [6, 16] },
+      { text: 'http://draft.com', url: 'http://draft.com', range: [22, 37] },
     ]);
   });
 });
 
 describe('parseEmailLink', () => {
   it('simple example', () => {
-    expect(parseEmailLink('ui@draft.com')).toEqual([
-      {
-        text: 'ui@draft.com',
-        url: 'mailto:ui@draft.com',
-        range: [0, 11],
-      },
-    ]);
-
-    expect(parseEmailLink('Hello ui@draft.com guys')).toEqual([
-      {
-        text: 'ui@draft.com',
-        url: 'mailto:ui@draft.com',
-        range: [6, 17],
-      },
-    ]);
+    expect(parseEmailLink('ui@draft.com')).toEqual([{ text: 'ui@draft.com', url: 'mailto:ui@draft.com', range: [0, 11] }]);
+    expect(parseEmailLink('Hello ui@draft.com guys')).toEqual([{ text: 'ui@draft.com', url: 'mailto:ui@draft.com', range: [6, 17] }]);
   });
 
   it('+ can occur before the @, but not after.', () => {
     expect(parseEmailLink('ui@to+ast.com')).toEqual([]);
-    expect(parseEmailLink('u+i@draft.com')).toEqual([
-      {
-        text: 'u+i@draft.com',
-        url: 'mailto:u+i@draft.com',
-        range: [0, 12],
-      },
-    ]);
+    expect(parseEmailLink('u+i@draft.com')).toEqual([{ text: 'u+i@draft.com', url: 'mailto:u+i@draft.com', range: [0, 12] }]);
   });
 
   it('trailing dash(-) and underscore(_) are invalid, trailing dot(.) is excluded ', () => {
@@ -189,16 +123,8 @@ describe('parseEmailLink', () => {
 
   it('should handle multiple occurrences', () => {
     expect(parseEmailLink('Hello ui@draft.com and file@draft.com')).toEqual([
-      {
-        text: 'ui@draft.com',
-        url: 'mailto:ui@draft.com',
-        range: [6, 17],
-      },
-      {
-        text: 'file@draft.com',
-        url: 'mailto:file@draft.com',
-        range: [23, 36],
-      },
+      { text: 'ui@draft.com', url: 'mailto:ui@draft.com', range: [6, 17] },
+      { text: 'file@draft.com', url: 'mailto:file@draft.com', range: [23, 36] },
     ]);
   });
 });
@@ -210,19 +136,11 @@ describe('GFM Examples', () => {
 
   it('621', () => {
     const root = reader.parse('www.commonmark.org');
-    const link = root.firstChild!.firstChild as LinkNode;
-    const linkText = link.firstChild!;
 
-    expect(link).toMatchObject({
-      type: 'link',
-      destination: 'http://www.commonmark.org',
-      sourcepos: pos(1, 1, 1, 18),
-    });
-
-    expect(linkText).toMatchObject({
-      literal: 'www.commonmark.org',
-      sourcepos: pos(1, 1, 1, 18),
-    });
+    expect(outline(root)).toBe(`document 1:1-1:18
+  paragraph 1:1-1:18
+    link 1:1-1:18
+      text 1:1-1:18 "www.commonmark.org"`);
 
     const html = renderer.render(root);
     expect(html).toBe('<p><a href="http://www.commonmark.org">www.commonmark.org</a></p>\n');
@@ -230,23 +148,13 @@ describe('GFM Examples', () => {
 
   it('622', () => {
     const root = reader.parse('Visit www.commonmark.org/help for more information.');
-    const text1 = root.firstChild!.firstChild!;
-    const link = text1.next as LinkNode;
-    const linkText = link.firstChild!;
-    const text2 = link.next!;
 
-    expect(text1.literal).toBe('Visit ');
-    expect(link).toMatchObject({
-      type: 'link',
-      destination: 'http://www.commonmark.org/help',
-      sourcepos: pos(1, 7, 1, 29),
-    });
-
-    expect(linkText.literal).toBe('www.commonmark.org/help');
-    expect(linkText.sourcepos).toEqual(pos(1, 7, 1, 29));
-
-    expect(text2.literal).toBe(' for more information.');
-    expect(text2.sourcepos).toEqual(pos(1, 30, 1, 51));
+    expect(outline(root)).toBe(`document 1:1-1:51
+  paragraph 1:1-1:51
+    text 1:1-1:6 "Visit "
+    link 1:7-1:29
+      text 1:7-1:29 "www.commonmark.org/help"
+    text 1:30-1:51 " for more information."`);
 
     const html = renderer.render(root);
     expect(html).toBe(
@@ -366,7 +274,10 @@ describe('as GitHub links them', () => {
     expect(render('[*www.example.com*](/x)')).toBe('<p><a href="/x"><em>www.example.com</em></a></p>\n');
   });
   it('places an address after an entity at its source columns', () => {
-    const link = reader.parse('&amp; www.example.com').firstChild!.lastChild as LinkNode;
-    expect(link).toMatchObject({ type: 'link', sourcepos: pos(1, 7, 1, 21) });
+    expect(outline(reader.parse('&amp; www.example.com'))).toBe(`document 1:1-1:21
+  paragraph 1:1-1:21
+    text 1:1-1:6 "& "
+    link 1:7-1:21
+      text 1:7-1:21 "www.example.com"`);
   });
 });

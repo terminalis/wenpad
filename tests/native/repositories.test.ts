@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
 import { addFile, addFolder } from '../../src/sources/registry';
 import { DesktopDirectoryHandle, DesktopFileHandle, diskPath, fileFolder, folderLine } from '../../src/native/files';
-import { useGit, type Git } from '../../src/native/git';
 import { placeOf } from '../../src/native/repositories';
+import { useGitStand } from './stand-ins';
 
 /** A stand-in git whose only repositories are `found` inside every folder. */
-const repositories = (found: string[]) => useGit({ repositories: async () => found } as unknown as Git);
+const repositories = (found: string[]) => useGitStand({ repositories: async () => found });
 
 test('a file in a repository folder, or in a repository directly inside the folder, has a place', async () => {
   const source = await addFolder(new DesktopDirectoryHandle('C:\\work'));

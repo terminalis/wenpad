@@ -1,5 +1,7 @@
-// What the desktop page's tests share: the modal dialogs and notice host jsdom lacks, and a GitHub stand-in.
+// What the desktop page's tests share: the modal dialogs and notice host jsdom lacks, and stand-ins for git and GitHub.
 import { vi } from 'vitest';
+import type { OpenDocument } from '../../src/documents/open-document';
+import { useGit, type Git } from '../../src/native/git';
 import { useGitHub, type Account, type GitHub } from '../../src/native/github';
 
 export const octocat: Account = { login: 'octocat', avatar: 'https://avatars.githubusercontent.com/u/583231', scopes: ['repo'] };
@@ -17,7 +19,31 @@ export const openDialog = () => document.querySelector<HTMLDialogElement>('dialo
 export const buttonNamed = (name: string, within: ParentNode = document) =>
   [...within.querySelectorAll<HTMLButtonElement>('button')]
     .find(button => button.textContent === name || button.title === name || button.getAttribute('aria-label') === name);
+/** The input of the open dialog whose label starts with this text. */
+export const field = (label: string) =>
+  [...openDialog()!.querySelectorAll('label')].find(item => item.textContent?.startsWith(label))!.querySelector('input')!;
 export const noticeText = () => document.querySelector('#notice span')?.textContent ?? '';
+
+/** The Folder panel as an open folder leaves it, on the page. */
+export function folderPanel() {
+  const panel = document.createElement('aside');
+  panel.innerHTML = '<div class="folder-header"><h2>Current Folder</h2></div>';
+  document.body.append(panel);
+  return panel;
+}
+
+/** An open document of a source, changed from `before` to `after`. */
+export const openDocument = (sourceId: string, path: string, before = 'old', after = 'new') => ({
+  title: path, session: { id: path, identity: { kind: 'source', sourceId, path }, current: { source: after, revision: 1 } },
+  localBaseline: { source: before, revision: 0 },
+}) as unknown as OpenDocument;
+
+/** Git whose only repository is the folder /work, committing whatever it is given, until a test says otherwise. */
+export const useGitStand = (overrides: Partial<Git> = {}) => useGit({
+  repositories: async folder => (folder === '/work' ? [''] : []),
+  commit: async () => ({ kind: 'committed', hooks: false, leftOut: [] }),
+  ...overrides,
+} as Git);
 
 /** GitHub signed out, with nothing to fetch, until a test says otherwise. */
 export function useGitHubStand(overrides: Partial<GitHub> = {}) {
