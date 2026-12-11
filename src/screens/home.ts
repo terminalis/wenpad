@@ -1,4 +1,4 @@
-import { icon, iconMarkup, type IconName } from '../ui/icons';
+import { icon, iconMarkup } from '../ui/icons';
 import type { DevicePreferences, Preferences } from '../preferences';
 import type { DraftSummary } from '../documents/drafts';
 import { whenLabel } from '../documents/labels';
@@ -8,7 +8,7 @@ import { brand, button, el, iconButton } from '../ui/dom';
 import { fileTile } from '../ui/file-tile';
 import { homeMenu } from '../ui/home-menu';
 import { favouriteCard } from '../ui/favourite-card';
-import { PopupMenu } from '../ui/popup-menu';
+import { choiceMenu, moreButton, PopupMenu, type MenuItem } from '../ui/popup-menu';
 import { extensions } from '../extensions';
 const stateLabels = { local: 'Not saved yet', unsaved: 'Unsaved changes', saved: 'Saved' };
 const recentListMarkup = '<div class="recent-head" aria-hidden="true"><span>Name</span><span>State</span>'
@@ -94,28 +94,17 @@ export function home(
   // WenPad can write to: it cannot delete a file opened on its own, and Remove deletes one kept only in WenPad.
   const fileMenu = new PopupMenu('File actions', 'file-menu', { alignEnd: true });
   const actionsButton = (row: DraftSummary, list: 'favourite' | 'recent') => {
-    const label = `Actions for ${row.title}`;
-    const toggle = iconButton('dots-vertical', label, () => {
-      if (toggle.getAttribute('aria-expanded') === 'true') return fileMenu.close(true);
-      // Focus goes back to ⋯ first, so a dialog that follows returns focus there.
-      const item = (text: string, name: IconName, run: () => void) => {
-        const entry = button(text, () => { fileMenu.close(true); run(); });
-        entry.prepend(icon(name));
-        return Object.assign(entry, { role: 'menuitem' });
-      };
-      const favourite = Object.assign(item('Favourite', 'star', () => actions.favourite(row.id, !row.favourite)),
-        { role: 'menuitemcheckbox' });
-      favourite.setAttribute('aria-checked', String(row.favourite));
-      favourite.append(el('span', { className: 'menu-switch', ariaHidden: 'true' }));
+    const items = (): MenuItem[] => {
       const info = row.identity.kind === 'source' ? sourceInfo(row.identity.sourceId) : undefined;
-      fileMenu.element.setAttribute('aria-label', label);
-      fileMenu.element.replaceChildren(favourite, item('Rename…', 'pencil', () => actions.rename(row.id)),
-        item('Remove', 'x', () => actions.remove(row.id)),
-        ...(info?.kind === 'folder' && info.open ? [item('Delete…', 'trash', () => actions.deleteFile(row.id))] : []));
-      fileMenu.open(toggle);
-    }, 'file-more');
-    Object.assign(toggle, { id: `${list}-actions-${row.id}`, ariaHasPopup: 'menu', ariaExpanded: 'false' });
-    return toggle;
+      return [
+        ['Favourite', 'star', () => actions.favourite(row.id, !row.favourite), row.favourite],
+        ['Rename…', 'pencil', () => actions.rename(row.id)],
+        ['Remove', 'x', () => actions.remove(row.id)],
+        ...(info?.kind === 'folder' && info.open
+          ? [['Delete…', 'trash', () => actions.deleteFile(row.id)]] as MenuItem[] : []),
+      ];
+    };
+    return Object.assign(moreButton(fileMenu, row.title, items, 'file-more'), { id: `${list}-actions-${row.id}` });
   };
   const folders = homeFolders(), favourites = rows.filter(r => r.favourite);
   const returning = rows.length > 0 || folders.length > 0;
@@ -179,21 +168,11 @@ export function home(
       showFavourites();
     }, 'favourite-view');
     const sortMenu = new PopupMenu('Sort favourites', 'favourite-sort-menu', { alignEnd: true });
-    const sortButton = iconButton('arrows-up-down', 'Sort favourites', () => {
-      if (!sortMenu.element.hidden) return sortMenu.close(true);
-      const current = prefs.value.homeFavouritesSort ?? 'opened-desc';
-      const items = favouriteSorts.map(([order, label]) => {
-        const item = el('button', { type: 'button', role: 'menuitemradio', onclick: () => {
-          sortMenu.close(true);
-          void prefs.save({ homeFavouritesSort: order });
-          showFavourites();
-        } }, el('span', { className: 'toolbar-menu-check' }, ...(order === current ? [icon('check')] : [])), label);
-        item.setAttribute('aria-checked', String(order === current));
-        return item;
-      });
-      sortMenu.element.replaceChildren(...items);
-      sortMenu.open(sortButton, items[favouriteSorts.findIndex(([order]) => order === current)]);
-    }, 'favourite-sort');
+    const sortButton = iconButton('arrows-up-down', 'Sort favourites', () =>
+      choiceMenu(sortMenu, sortButton, favouriteSorts, prefs.value.homeFavouritesSort ?? 'opened-desc', order => {
+        void prefs.save({ homeFavouritesSort: order });
+        showFavourites();
+      }), 'favourite-sort');
     sortButton.setAttribute('aria-haspopup', 'menu');
     sortButton.setAttribute('aria-expanded', 'false');
     screen.querySelector('.favourites-head')!.append(

@@ -361,7 +361,7 @@ export async function mountEditor(
         await Promise.all([
           load('/src/editor/controller.ts'),
           load('/src/documents/session.ts'),
-          controls || menus ? load('/src/editor/controls/controls.ts') : null,
+          controls || menus ? load('/src/ui/toolbar/controls.ts') : null,
           menus ? load('/src/ui/menus.ts') : null,
           find ? load('/src/ui/find-bar.ts') : null,
         ]);

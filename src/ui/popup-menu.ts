@@ -1,4 +1,5 @@
-import { onDocumentClick } from './dom';
+import { button, el, iconButton, onDocumentClick, steppedIndex } from './dom';
+import { icon, type IconName } from './icons';
 /** A keyboard-accessible menu or overflow toolbar anchored to a control. */
 export class PopupMenu {
   readonly element = document.createElement('div');
@@ -19,9 +20,7 @@ export class PopupMenu {
       else if (['ArrowDown', 'ArrowUp', 'Home', 'End', ...(options.toolbar ? ['ArrowLeft', 'ArrowRight'] : [])].includes(event.key)) {
         event.preventDefault(); event.stopPropagation();
         const items = this.items(), current = items.indexOf(document.activeElement as HTMLButtonElement);
-        const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-          : (current + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length;
-        items[index]?.focus();
+        items[steppedIndex(event.key, current, items.length)!]?.focus();
       }
     });
     document.addEventListener('focusin', event => {
@@ -56,4 +55,41 @@ export class PopupMenu {
     if (focus && this.anchor?.getClientRects().length) this.anchor.focus({ preventScroll: true });
   }
   dispose() { this.abort.abort(); this.removeOutside?.(); this.element.remove(); }
+}
+/** A ⋯ menu item: its label, icon and what it does. One with `checked` shows a switch, on or off. */
+export type MenuItem = [label: string, icon: IconName, run: () => void, checked?: boolean];
+/** A ⋯ button that opens `items` in `menu` as the actions for `target`; a function gives the items as they are when ⋯
+ * is pressed. */
+export function moreButton(menu: PopupMenu, target: string, items: MenuItem[] | (() => MenuItem[]),
+  className = 'folder-row-more') {
+  const label = `Actions for ${target}`;
+  const toggle = iconButton('dots-vertical', label, () => {
+    if (toggle.getAttribute('aria-expanded') === 'true') return menu.close(true);
+    menu.element.setAttribute('aria-label', label);
+    menu.element.replaceChildren(...(typeof items === 'function' ? items() : items).map(([text, name, run, checked]) => {
+      // Focus goes back to ⋯ first, so the dialog that follows returns focus there.
+      const item = Object.assign(button(text, () => { menu.close(true); run(); }), { role: 'menuitem' });
+      item.prepend(icon(name));
+      if (checked !== undefined) {
+        Object.assign(item, { role: 'menuitemcheckbox', ariaChecked: String(checked) });
+        item.append(el('span', { className: 'menu-switch', ariaHidden: 'true' }));
+      }
+      return item;
+    }));
+    menu.open(toggle);
+  }, className);
+  return Object.assign(toggle, { ariaHasPopup: 'menu', ariaExpanded: 'false' });
+}
+/** Opens `menu` at `anchor` with `options` to pick one from, `current` ticked and focused; closes it when it is open. */
+export function choiceMenu<T>(menu: PopupMenu, anchor: HTMLElement, options: [value: T, label: string | Node][],
+  current: T, pick: (value: T) => void) {
+  if (!menu.element.hidden) return menu.close(true);
+  const items = options.map(([value, label]) => {
+    const checked = value === current;
+    return el('button', { type: 'button', role: 'menuitemradio', ariaChecked: String(checked),
+      onclick: () => { menu.close(true); pick(value); } },
+    el('span', { className: 'toolbar-menu-check' }, ...(checked ? [icon('check')] : [])), label);
+  });
+  menu.element.replaceChildren(...items);
+  menu.open(anchor, items[options.findIndex(([value]) => value === current)]);
 }

@@ -1,10 +1,10 @@
-import { button, el, fileDialog, iconButton, markUnsaved, unreadable } from './dom';
+import { button, el, fileDialog, markUnsaved, unreadable } from './dom';
 import { basename, dirname, imageType, join } from '../sources/paths';
 import { findFiles } from '../sources/search';
 import type { FileSource, TreeEntry } from '../sources/types';
 import { moveDialog, nameDialog, renameDialog, row } from './file-actions';
-import { icon, type IconName } from './icons';
-import { PopupMenu } from './popup-menu';
+import { icon } from './icons';
+import { moreButton, PopupMenu, type MenuItem } from './popup-menu';
 export interface FolderPanelOptions {
   source: FileSource | null;
   label: string | null;
@@ -26,24 +26,6 @@ export interface FolderPanelOptions {
   /** True when an open document at this path has unsaved changes. */
   unsaved?(path: string): boolean;
   signal: AbortSignal;
-}
-/** A ⋯ menu item: its label, icon and what it does. */
-export type MenuItem = [label: string, icon: IconName, run: () => void];
-/** A ⋯ button that opens `items` in `menu` as the actions for `target`; a function gives the items as they are when ⋯
- * is pressed. */
-export function moreButton(menu: PopupMenu, target: string, items: MenuItem[] | (() => MenuItem[])) {
-  const toggle = iconButton('dots-vertical', `Actions for ${target}`, () => {
-    if (toggle.getAttribute('aria-expanded') === 'true') return menu.close(true);
-    menu.element.setAttribute('aria-label', `Actions for ${target}`);
-    menu.element.replaceChildren(...(typeof items === 'function' ? items() : items).map(([label, name, run]) => {
-      // Focus goes back to ⋯ first, so the dialog that follows returns focus there.
-      const item = Object.assign(button(label, () => { menu.close(true); run(); }), { role: 'menuitem' });
-      item.prepend(icon(name));
-      return item;
-    }));
-    menu.open(toggle);
-  });
-  return Object.assign(toggle, { className: 'folder-row-more', ariaHasPopup: 'menu', ariaExpanded: 'false' });
 }
 export function renderFolderPanel(panel: HTMLElement, o: FolderPanelOptions) {
   // "Current Folder" heads the panel as "Open Files" heads the Files panel; the folder follows as a row of its own,

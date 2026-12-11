@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { automaticSubstitution, proseTypedCharacter, ruleError, spellcheckEnabled, sourceLinks } from '@/prose-preferences';
-import { toolbarGroups, toolbarVisible } from '@/controls/controls';
+import { toolbarGroups, toolbarVisible } from '../../src/ui/toolbar/toolbar';
 const rule=(replace:string,withText:string,enabled=true)=>({replace,with:withText,enabled});
 describe('device prose preferences',()=>{
  it('automatically expands completed shortcuts, chooses the longest match and never cascades',()=>{

@@ -1,8 +1,8 @@
 import { snippets } from '../editor/markdown-elements';
 import type { WenPadController } from '../editor/controller';
 import { commandRegistry, type CommandId } from '../editor/commands';
-import type { EditorControls } from '../editor/controls/controls';
-import { button, el, field, fileDialog, narrow, onDocumentClick } from './dom';
+import type { EditorControls } from './toolbar/controls';
+import { button, el, field, fileDialog, narrow, onDocumentClick, steppedIndex } from './dom';
 import type { IconName } from './icons';
 import { menuIcon } from './menu-icons';
 import { arrangeMenu, submenuOf } from './menu-layout';
@@ -341,10 +341,8 @@ export class Menus {
     if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
       e.preventDefault();
       if (!details.open) this.openMenu(details);
-      const items = this.panelItems(panel), index = items.indexOf(active), last = items.length - 1;
-      const next = items[e.key === 'Home' ? 0 : e.key === 'End' ? last
-        : index < 0 ? (e.key === 'ArrowDown' ? 0 : last)
-        : (index + (e.key === 'ArrowDown' ? 1 : last)) % items.length];
+      const items = this.panelItems(panel);
+      const next = items[steppedIndex(e.key, items.indexOf(active), items.length)!];
       if (next) {
         const branch = next.tagName === 'SUMMARY' ? next.parentElement as HTMLDetailsElement : undefined;
         this.closeChildren(panel, branch);
