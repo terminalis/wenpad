@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { OpenDocument } from '../../src/screens/workspace';
+import type { OpenDocument } from '../../src/documents/open-document';
 
 type Closing = (event: { preventDefault(): void }) => Promise<void>;
 const listeners: Closing[] = [];

@@ -49,6 +49,21 @@ async function read<T>(store: StoreName, request: (objects: IDBObjectStore) => I
     tx.onerror = () => {};
   });
 }
+/** Goes through every row of a store in one readwrite transaction: a row `update` returns replaces that one, null deletes
+ * it and undefined leaves it. */
+export function updateRows<T>(store: StoreName, update: (row: T) => T | null | undefined): Promise<void> {
+  return change([store], tx => {
+    const request = tx.objectStore(store).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const next = update(cursor.value);
+      if (next) cursor.update(next);
+      else if (next === null) cursor.delete();
+      cursor.continue();
+    };
+  });
+}
 export function get<T>(store: StoreName, key: IDBValidKey): Promise<T | undefined> {
   return read(store, objects => objects.get(key));
 }

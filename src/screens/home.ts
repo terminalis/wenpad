@@ -2,7 +2,7 @@ import { icon, iconMarkup } from '../ui/icons';
 import type { DevicePreferences, Preferences } from '../preferences';
 import type { DraftSummary } from '../documents/drafts';
 import { whenLabel } from '../documents/labels';
-import { recentFolder } from '../documents/save-state';
+import { recentFolder } from '../sources/info';
 import { homeFolders, sourceInfo } from '../sources/registry';
 import { brand, button, el, iconButton } from '../ui/dom';
 import { fileTile } from '../ui/file-tile';
@@ -66,34 +66,133 @@ const snippetLines = [
   '  - YAML',
   '  - CSS',
 ];
-const snippet = '<div class="home-art" aria-hidden="true"><div class="home-snippet">'
-  + '<div class="home-snippet-bar"><span class="file-tile">YAML</span>wenpad.yaml</div><pre>'
-  + snippetLines.map((line, i) => `<span class="home-snippet-number">${i + 1}</span>${line}`).join('\n')
+const snippet = '<div class="home-art" aria-hidden="true"><div class="snippet">'
+  + '<div class="snippet-bar"><span class="snippet-tile">YAML</span>wenpad.yaml</div><pre>'
+  + snippetLines.map((line, i) => `<span class="snippet-number">${i + 1}</span>${line}`).join('\n')
   + '</pre></div></div>';
 const storageNote = 'Unsaved changes are kept in this app. Save to keep them in a file.';
-export function home(
-  prefs: DevicePreferences,
-  rows: DraftSummary[],
-  actions: {
-    new: () => void;
-    open(): void;
-    openFolder(): void;
-    openRecentFolder(id: string): void;
-    removeFolder(id: string): void;
-    switch(id: string): void;
-    home(): void;
-    remove(id: string): void;
-    favourite(id: string, favourite: boolean): void;
-    rename(id: string): void;
-    deleteFile(id: string): void;
-  },
-  failed = false
-) {
-  const screen = el('div', { id: 'home' });
-  // One ⋯ menu serves every file on Home, filled for the file whose ⋯ opens it. Delete… is offered only in a folder
-  // WenPad can write to: it cannot delete a file opened on its own, and Remove deletes one kept only in WenPad.
+interface HomeActions {
+  new: () => void;
+  open(): void;
+  openFolder(): void;
+  openRecentFolder(id: string): void;
+  removeFolder(id: string): void;
+  switch(id: string): void;
+  home(): void;
+  remove(id: string): void;
+  favourite(id: string, favourite: boolean): void;
+  rename(id: string): void;
+  deleteFile(id: string): void;
+}
+/** Makes a file's ⋯, with an id of its own in each list. */
+type ActionsButton = (row: DraftSummary, list: 'favourite' | 'recent') => HTMLElement;
+/** The welcome band, with the landing's warm colour: New file, Open file, Open folder and the recent folders. */
+function welcome(folders: ReturnType<typeof homeFolders>, firstVisit: boolean, actions: HomeActions) {
+  const create = button('New file', () => actions.new(), 'primary'),
+    open = button('Open file', actions.open),
+    folder = button('Open folder', actions.openFolder);
+  create.prepend(icon('plus'));
+  open.prepend(icon('file-text'));
+  folder.prepend(icon('folder'));
+  const copy = el('div', { className: 'home-welcome-copy' },
+    el('div', { className: 'document-actions' }, create, open, folder));
+  if (folders.length) {
+    const label = el('span', { id: 'folders-label', textContent: 'Recent folders' });
+    const group = el('div', { id: 'folders', role: 'group' }, label);
+    group.setAttribute('aria-labelledby', 'folders-label');
+    for (const row of folders) {
+      const chip = button(row.label, () => actions.openRecentFolder(row.id), 'folder-open');
+      chip.prepend(icon('folder'));
+      group.append(el('span', { className: 'folder-chip' }, chip,
+        iconButton('x', `Remove ${row.label} from Home`, () => actions.removeFolder(row.id), 'folder-remove')));
+    }
+    copy.append(group);
+  } else if (firstVisit) copy.append(el('p', { className: 'reassurance', textContent: 'No account needed.' }));
+  return el('div', { className: 'home-welcome', innerHTML: snippet }, copy);
+}
+/** Favourites as cards, or Recently worked on's rows, in the order chosen from Sort; this device keeps both. */
+function favourites(rows: DraftSummary[], prefs: DevicePreferences, actions: HomeActions, actionsButton: ActionsButton) {
+  const files = el('div', { id: 'favourites' });
+  const show = () => {
+    const { homeFavouritesView = 'grid', homeFavouritesSort = 'opened-desc' } = prefs.value;
+    const sorted = sortFavourites(rows, homeFavouritesSort), list = homeFavouritesView === 'list';
+    if (list) {
+      files.className = '';
+      files.innerHTML = recentListMarkup;
+      files.querySelector('.recent-list')!.append(...sorted.map(row =>
+        recentRow(row, () => actions.switch(row.id), actionsButton(row, 'favourite'))));
+    } else {
+      files.className = 'favourite-grid';
+      files.replaceChildren(...sorted.map(row =>
+        favouriteCard(row, () => actions.switch(row.id), actionsButton(row, 'favourite'))));
+    }
+    const label = list ? 'Show as grid' : 'Show as list';
+    viewButton.replaceChildren(icon(list ? 'layout-grid' : 'list'));
+    Object.assign(viewButton, { ariaLabel: label, title: label });
+  };
+  const viewButton = iconButton('list', '', () => {
+    void prefs.save({ homeFavouritesView: prefs.value.homeFavouritesView === 'list' ? 'grid' : 'list' });
+    show();
+  }, 'favourite-view');
+  const sortMenu = new PopupMenu('Sort favourites', 'favourite-sort-menu', { alignEnd: true });
+  const sortButton = iconButton('arrows-up-down', 'Sort favourites', () =>
+    choiceMenu(sortMenu, sortButton, favouriteSorts, prefs.value.homeFavouritesSort ?? 'opened-desc', order => {
+      void prefs.save({ homeFavouritesSort: order });
+      show();
+    }), 'favourite-sort');
+  sortButton.setAttribute('aria-haspopup', 'menu');
+  sortButton.setAttribute('aria-expanded', 'false');
+  show();
+  return el('section', { className: 'home-favourites' },
+    el('div', { className: 'favourites-head' }, el('h2', { textContent: 'Favourites' }),
+      el('div', { className: 'favourite-tools' }, viewButton, sortButton, sortMenu.element)),
+    files);
+}
+/** Recently worked on. `limit` shows as many files as the main menu's Home options say, or all of them once Show all is
+ * pressed. */
+function recent(rows: DraftSummary[], failed: boolean, hasFolders: boolean, prefs: DevicePreferences,
+  actions: HomeActions, actionsButton: ActionsButton) {
+  const files = el('div', { id: 'recent' });
+  const section = el('section', { className: 'recent-section', innerHTML: '<h2>Recently worked on</h2>'
+    + `<p class="storage-note">${iconMarkup('info-circle')}<span>${storageNote}</span></p>` }, files);
+  if (failed)
+    files.append('Recent work could not be loaded.', button('Refresh recent work', actions.home));
+  else if (!rows.length)
+    files.innerHTML = `<div class="empty">${iconMarkup('files')}`
+      + '<strong>Your recent files will appear here.</strong>'
+      + (hasFolders ? '' : '<span>So will the folders you open and the files you star.</span>')
+      + '</div>';
+  else {
+    files.innerHTML = recentListMarkup;
+    files.querySelector('.recent-list')!.append(...rows.map(row =>
+      recentRow(row, () => actions.switch(row.id), actionsButton(row, 'recent'))));
+  }
+  const listed = [...files.querySelectorAll<HTMLElement>('.recent-row')];
+  const count = el('span');
+  let expanded = false;
+  const more = el('p', { className: 'recent-more' }, count, button('Show all', () => {
+    const revealed = listed.findIndex(row => row.hidden);
+    expanded = true;
+    limit();
+    listed[revealed]?.querySelector<HTMLButtonElement>('.recent-open')?.focus();
+  }));
+  if (listed.length) files.append(more);
+  const limit = () => {
+    const { homeRecentLimit = 'all' } = prefs.value;
+    const shown = expanded || homeRecentLimit === 'all'
+      ? listed.length
+      : Math.min(homeRecentLimit, listed.length);
+    listed.forEach((row, i) => { row.hidden = i >= shown; });
+    count.textContent = `Showing ${shown} of ${listed.length}`;
+    more.hidden = shown === listed.length;
+  };
+  return { section, limit };
+}
+export function home(prefs: DevicePreferences, rows: DraftSummary[], actions: HomeActions, failed = false) {
+  // One ⋯ menu serves every file on Home, filled for the file whose ⋯ opens it. Delete… is offered only in a
+  // folder: WenPad cannot delete a file opened on its own, and Remove deletes one kept only in WenPad.
   const fileMenu = new PopupMenu('File actions', 'file-menu', { alignEnd: true });
-  const actionsButton = (row: DraftSummary, list: 'favourite' | 'recent') => {
+  const actionsButton: ActionsButton = (row, list) => {
     const items = (): MenuItem[] => {
       const info = row.identity.kind === 'source' ? sourceInfo(row.identity.sourceId) : undefined;
       return [
@@ -106,118 +205,26 @@ export function home(
     };
     return Object.assign(moreButton(fileMenu, row.title, items, 'file-more'), { id: `${list}-actions-${row.id}` });
   };
-  const folders = homeFolders(), favourites = rows.filter(r => r.favourite);
-  const returning = rows.length > 0 || folders.length > 0;
-  // The welcome band carries the landing's warm colour and logo; empty sections are left out rather
-  // than explained.
-  const favouritesSection = favourites.length
-    ? '<section class="home-favourites"><div class="favourites-head"><h2>Favourites</h2></div>'
-      + '<div id="favourites"></div></section>'
-    : '';
-  screen.innerHTML = `<header class="home-header">${brand('#/home')}`
+  const folders = homeFolders(), starred = rows.filter(r => r.favourite);
+  const band = welcome(folders, !rows.length && !folders.length, actions);
+  const { section, limit } = recent(rows, failed, folders.length > 0, prefs, actions, actionsButton);
+  // Empty sections are left out rather than explained.
+  const favouriteSection = starred.length ? favourites(starred, prefs, actions, actionsButton) : null;
+  const header = el('header', { className: 'home-header', innerHTML: brand('#/home')
     + '<button type="button" class="home-menu-trigger" aria-label="Main menu" title="Main menu">'
-    + `${iconMarkup('menu-2')}</button></header>`
-    + `<main><div class="home-welcome">${snippet}<div class="home-welcome-copy">`
-    + '<div class="document-actions"></div></div></div>'
-    + `<div class="home-content">${favouritesSection}`
-    + '<section class="recent-section"><h2>Recently worked on</h2>'
-    + `<p class="storage-note">${iconMarkup('info-circle')}<span>${storageNote}</span></p><div id="recent"></div>`
-    + '</section></div></main>';
-  const create = button('New file', () => actions.new(), 'primary'),
-    open = button('Open file', actions.open),
-    folder = button('Open folder', actions.openFolder);
-  create.prepend(icon('plus'));
-  open.prepend(icon('file-text'));
-  folder.prepend(icon('folder'));
-  screen.querySelector('.document-actions')!.append(create, open, folder);
-  const copy = screen.querySelector('.home-welcome-copy')!;
-  if (folders.length) {
-    const label = el('span', { id: 'folders-label', textContent: 'Recent folders' });
-    const group = el('div', { id: 'folders', role: 'group' }, label);
-    group.setAttribute('aria-labelledby', 'folders-label');
-    for (const row of folders) {
-      const chip = button(row.label, () => actions.openRecentFolder(row.id), 'folder-open');
-      chip.prepend(icon('folder'));
-      group.append(el('span', { className: 'folder-chip' }, chip,
-        iconButton('x', `Remove ${row.label} from Home`, () => actions.removeFolder(row.id), 'folder-remove')));
-    }
-    copy.append(group);
-  } else if (!returning) copy.insertAdjacentHTML('beforeend', '<p class="reassurance">No account needed.</p>');
-  const favouriteList = screen.querySelector<HTMLElement>('#favourites');
-  if (favouriteList) {
-    // Cards, or Recently worked on's rows, in the order chosen from Sort; this device keeps both.
-    const showFavourites = () => {
-      const { homeFavouritesView = 'grid', homeFavouritesSort = 'opened-desc' } = prefs.value;
-      const sorted = sortFavourites(favourites, homeFavouritesSort), list = homeFavouritesView === 'list';
-      if (list) {
-        favouriteList.className = '';
-        favouriteList.innerHTML = recentListMarkup;
-        favouriteList.querySelector('.recent-list')!.append(...sorted.map(row =>
-          recentRow(row, () => actions.switch(row.id), actionsButton(row, 'favourite'))));
-      } else {
-        favouriteList.className = 'favourite-grid';
-        favouriteList.replaceChildren(...sorted.map(row =>
-          favouriteCard(row, () => actions.switch(row.id), actionsButton(row, 'favourite'))));
-      }
-      const label = list ? 'Show as grid' : 'Show as list';
-      viewButton.replaceChildren(icon(list ? 'layout-grid' : 'list'));
-      Object.assign(viewButton, { ariaLabel: label, title: label });
-    };
-    const viewButton = iconButton('list', '', () => {
-      void prefs.save({ homeFavouritesView: prefs.value.homeFavouritesView === 'list' ? 'grid' : 'list' });
-      showFavourites();
-    }, 'favourite-view');
-    const sortMenu = new PopupMenu('Sort favourites', 'favourite-sort-menu', { alignEnd: true });
-    const sortButton = iconButton('arrows-up-down', 'Sort favourites', () =>
-      choiceMenu(sortMenu, sortButton, favouriteSorts, prefs.value.homeFavouritesSort ?? 'opened-desc', order => {
-        void prefs.save({ homeFavouritesSort: order });
-        showFavourites();
-      }), 'favourite-sort');
-    sortButton.setAttribute('aria-haspopup', 'menu');
-    sortButton.setAttribute('aria-expanded', 'false');
-    screen.querySelector('.favourites-head')!.append(
-      el('div', { className: 'favourite-tools' }, viewButton, sortButton, sortMenu.element));
-    showFavourites();
-  }
-  const recent = screen.querySelector('#recent')!;
-  if (failed) {
-    recent.textContent = 'Recent work could not be loaded.';
-    recent.append(button('Refresh recent work', actions.home));
-  } else if (!rows.length)
-    recent.innerHTML = `<div class="empty">${iconMarkup('files')}`
-      + '<strong>Your recent files will appear here.</strong>'
-      + (folders.length ? '' : '<span>So will the folders you open and the files you star.</span>')
-      + '</div>';
-  else {
-    recent.innerHTML = recentListMarkup;
-    recent.querySelector('.recent-list')!.append(...rows.map(row =>
-      recentRow(row, () => actions.switch(row.id), actionsButton(row, 'recent'))));
-  }
+    + `${iconMarkup('menu-2')}</button>` });
+  const screen = el('div', { id: 'home' }, header,
+    el('main', {}, band, el('div', { className: 'home-content' }, ...(favouriteSection ? [favouriteSection] : []), section)));
   // Home options from the main menu hide parts in place, so a change shows at once and the menu stays open.
-  const listed = [...recent.querySelectorAll<HTMLElement>('.recent-row')];
-  const count = el('span');
-  let expanded = false;
-  const more = el('p', { className: 'recent-more' }, count, button('Show all', () => {
-    const revealed = listed.findIndex(row => row.hidden);
-    expanded = true;
-    applyOptions();
-    listed[revealed]?.querySelector<HTMLButtonElement>('.recent-open')?.focus();
-  }));
-  if (listed.length) recent.append(more);
   const applyOptions = () => {
-    const { homeFavourites, homeFolders, homeRecentLimit = 'all' } = prefs.value;
-    screen.querySelector('.home-favourites')?.toggleAttribute('hidden', homeFavourites === false);
-    screen.querySelector('#folders')?.toggleAttribute('hidden', homeFolders === false);
-    const shown = expanded || homeRecentLimit === 'all'
-      ? listed.length
-      : Math.min(homeRecentLimit, listed.length);
-    listed.forEach((row, i) => { row.hidden = i >= shown; });
-    count.textContent = `Showing ${shown} of ${listed.length}`;
-    more.hidden = shown === listed.length;
+    const { homeFavourites, homeFolders } = prefs.value;
+    favouriteSection?.toggleAttribute('hidden', homeFavourites === false);
+    band.querySelector('#folders')?.toggleAttribute('hidden', homeFolders === false);
+    limit();
   };
   applyOptions();
-  const trigger = screen.querySelector<HTMLButtonElement>('.home-menu-trigger')!;
+  const trigger = header.querySelector<HTMLButtonElement>('.home-menu-trigger')!;
   screen.append(homeMenu(trigger, prefs, { refresh: actions.home, applyHomeOptions: applyOptions }), fileMenu.element);
-  extensions.home?.(screen.querySelector<HTMLElement>('.home-header')!, screen.querySelector<HTMLElement>('.document-actions')!);
+  extensions.home?.(header, band.querySelector<HTMLElement>('.document-actions')!);
   return screen;
 }

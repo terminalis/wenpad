@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest';
-import type { OpenDocument } from '../../src/screens/workspace';
+import type { OpenDocument } from '../../src/documents/open-document';
 import { saveDialog, type SaveGroup } from '../../src/native/save-dialog';
 import { buttonNamed, octocat, openDialog, useDom, useGitHubStand } from './stand-ins';
 

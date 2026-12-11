@@ -25,6 +25,7 @@ class TestFileHandle implements FileHandle {
       abort: async () => {},
     };
   }
+  async move() { throw Error('Only a file in a folder moves.'); }
   async isSameEntry(other: unknown) { return other instanceof TestFileHandle && other.path === this.path; }
 }
 const testDisk = {
@@ -49,7 +50,7 @@ const pickers = {
     return new TestFileHandle(`/saved/${crypto.randomUUID()}/${suggestedName}`);
   },
   showDirectoryPicker: async (): Promise<DirectoryHandle> =>
-    (await navigator.storage.getDirectory()).getDirectoryHandle('project', { create: true }) as Promise<DirectoryHandle>,
+    (await navigator.storage.getDirectory()).getDirectoryHandle('project', { create: true }) as Promise<unknown> as Promise<DirectoryHandle>,
 };
 Object.assign(window, { testDisk }, Object.fromEntries(Object.entries(pickers).filter(([name]) => !own(name))));
 start({

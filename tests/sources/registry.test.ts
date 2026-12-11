@@ -3,28 +3,35 @@ import type { FileHandle } from '../../src/sources/handle';
 import type { DraftRecord } from '../../src/documents/drafts';
 import { fakeDirectory } from './fake-directory';
 
-/** IndexedDB stand-in: each store holds rows by id, and requests answer once the transaction's work has run. */
+/** IndexedDB stand-in: each store holds rows by id. */
 const memory = vi.hoisted(() => {
   const stores = new Map<string, Map<string, { id: string }>>();
   const store = (name: string) => stores.get(name) ?? stores.set(name, new Map()).get(name)!;
-  const all = (name: string) => ({ result: [...store(name).values()], onsuccess: undefined as undefined | (() => void) });
   return {
     stores,
     getAll: async (name: string) => [...store(name).values()],
     get: async (name: string, id: string) => store(name).get(id),
+    updateRows: async (name: string, update: (row: { id: string }) => { id: string } | null | undefined) => {
+      for (const row of [...store(name).values()]) {
+        const next = update(row);
+        if (next) store(name).set(row.id, next);
+        else if (next === null) store(name).delete(row.id);
+      }
+    },
     change: async (_names: string[], work: (tx: unknown) => void) => {
       work({
         objectStore: (name: string) => ({
           put: (row: { id: string }) => store(name).set(row.id, row),
           delete: (id: string) => store(name).delete(id),
-          getAll: () => { const request = all(name); queueMicrotask(() => request.onsuccess?.()); return request; },
         }),
       });
       await new Promise(resolve => setTimeout(resolve));
     },
   };
 });
-vi.mock('../../src/documents/database', () => ({ getAll: memory.getAll, get: memory.get, change: memory.change }));
+vi.mock('../../src/documents/database', () => ({
+  getAll: memory.getAll, get: memory.get, change: memory.change, updateRows: memory.updateRows,
+}));
 
 let registry: typeof import('../../src/sources/registry');
 let drafts: typeof import('../../src/documents/drafts');
@@ -53,19 +60,13 @@ test('folderHolding makes a folder remembered from an earlier visit live, and on
   const project = fakeDirectory('project', { 'a.md': 'A' });
   memory.stores.set('sources', new Map([['folder-1', { id: 'folder-1', kind: 'folder', label: 'project', locator: project.handle, lastOpened: 1 }]]));
   await registry.loadSources();
-  expect(registry.openSource('folder-1')).toBeUndefined();
+  const inFolder = { kind: 'source', sourceId: 'folder-1', path: 'a.md' } as const;
+  expect(registry.sourceFor(inFolder)).toBeUndefined();
   expect(await registry.folderHolding(await fileIn(fakeDirectory('other', { 'a.md': 'A' }), 'a.md'))).toBeNull();
-  expect(registry.openSource('folder-1')).toBeUndefined();
+  expect(registry.sourceFor(inFolder)).toBeUndefined();
   const held = await registry.folderHolding(await fileIn(project, 'a.md'));
   expect(held?.source.id).toBe('folder-1');
-  expect(registry.openSource('folder-1')).toBe(held?.source);
-});
-test('folderHolding skips a folder that would have to ask for permission', async () => {
-  const project = fakeDirectory('project', { 'a.md': 'A' });
-  const requestPermission = vi.fn(async () => 'granted' as PermissionState);
-  await registry.addFolder({ ...project.handle, queryPermission: async () => 'prompt', requestPermission });
-  expect(await registry.folderHolding(await fileIn(project, 'a.md'))).toBeNull();
-  expect(requestPermission).not.toHaveBeenCalled();
+  expect(registry.sourceFor(inFolder)).toBe(held?.source);
 });
 test('folderHolding is null for a file outside every remembered folder', async () => {
   await registry.addFolder(fakeDirectory('project', { 'a.md': 'A' }).handle);

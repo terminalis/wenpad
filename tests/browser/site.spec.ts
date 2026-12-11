@@ -16,7 +16,7 @@ test('the doorway has no header and says what WenPad is', async ({ page }) => {
   await expect(page.locator('.doorway header')).toHaveCount(0);
   await expect(install(page)).toHaveText('Install WenPad');
   await expect(install(page)).toHaveAttribute('href', '/install/');
-  await expect(page.locator('.doorway-snippet')).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.locator('.snippet')).toHaveAttribute('aria-hidden', 'true');
 });
 
 const sizes = [
@@ -30,7 +30,7 @@ test('Install WenPad is on screen, above the faded file, at every size', async (
     await page.setViewportSize({ width, height });
     await expect(install(page)).toBeInViewport({ ratio: 1 });
     const [copy, file] = await page.evaluate(() =>
-      ['.doorway-copy', '.doorway-snippet'].map(selector => getComputedStyle(document.querySelector(selector)!).zIndex));
+      ['.doorway-copy', '.snippet'].map(selector => getComputedStyle(document.querySelector(selector)!).zIndex));
     expect(Number(copy), `${width}×${height}`).toBeGreaterThan(Number(file === 'auto' ? 0 : file));
     expect(await noSidewaysScroll(page), `${width}×${height}`).toBe(true);
   }

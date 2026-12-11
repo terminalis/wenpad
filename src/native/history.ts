@@ -1,5 +1,5 @@
 // A repository file's Version history: its commits, newest first, with Version history's Compare and Restore.
-import type { OpenDocument } from '../screens/workspace';
+import type { OpenDocument } from '../documents/open-document';
 import { whenLabel } from '../documents/labels';
 import { decodeSource } from '../editor/source-projection';
 import { button, el, fileDialog, listRow, notice } from '../ui/dom';

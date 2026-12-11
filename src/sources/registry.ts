@@ -1,23 +1,22 @@
 import { change, getAll } from '../documents/database';
-import type { SourceInfo } from '../documents/save-state';
 import type { Identity } from '../documents/types';
 import { FolderSource } from './folder';
 import type { DirectoryHandle, FileHandle } from './handle';
+import type { SourceInfo } from './info';
 import { isWithin } from './paths';
 import { SingleFileSource } from './single-file';
 import type { FileSource, SourceKind } from './types';
-/** A source as remembered across reloads. `locator` is the browser handle that reopens it; `hidden` takes a folder off
+/** A source as remembered across reloads. `locator` is the stored handle that reopens it; `hidden` takes a folder off
  * Home's list until it is opened again. */
 interface SourceRecord { id: string; kind: SourceKind; label: string; locator: DirectoryHandle | FileHandle | null; lastOpened: number; hidden?: boolean }
 const records = new Map<string, SourceRecord>();
 const open = new Map<string, FileSource>();
-/** Turns a handle IndexedDB stored back into one that works. The browser's own handles need nothing. */
+/** Turns a handle IndexedDB stored back into one that works. The browser tests' own handles need nothing. */
 export type Revive = (locator: DirectoryHandle | FileHandle) => DirectoryHandle | FileHandle;
 export async function loadSources(revive: Revive = locator => locator) {
   for (const row of await getAll<SourceRecord>('sources'))
     records.set(row.id, row.locator ? { ...row, locator: revive(row.locator) } : row);
 }
-export const openSource = (id: string) => open.get(id);
 export const recentFolders = () =>
   [...records.values()].filter(row => row.kind === 'folder' && row.locator).sort((a, b) => b.lastOpened - a.lastOpened);
 /** The folders Home lists: the three opened most recently, less any taken off it since they were last opened. */
@@ -54,9 +53,8 @@ async function remember(source: FileSource, locator: SourceRecord['locator']) {
   const row = { id: source.id, kind: source.kind, label: source.label, locator, lastOpened: Date.now() };
   records.set(row.id, row);
   open.set(source.id, source);
-  // Best effort: a handle IndexedDB cannot store still works for this session.
-  try { await change(['sources'], tx => tx.objectStore('sources').put(row)); }
-  catch { try { await change(['sources'], tx => tx.objectStore('sources').put({ ...row, locator: null })); } catch {} }
+  // Best effort: a source IndexedDB can't store still works for this session.
+  try { await change(['sources'], tx => tx.objectStore('sources').put(row)); } catch {}
 }
 async function existing(kind: SourceKind, handle: DirectoryHandle | FileHandle) {
   for (const row of records.values())
@@ -67,13 +65,13 @@ export async function addFolder(handle: DirectoryHandle) {
   await remember(source, handle);
   return source;
 }
-export async function addFile(target: { handle: FileHandle; name?: string }) {
+export async function addFile(target: { handle: FileHandle }) {
   const id = (await existing('file', target.handle)) ?? crypto.randomUUID();
   const source = new SingleFileSource(id, target);
   await remember(source, target.handle);
   return source;
 }
-/** Recreate a remembered source from its handle without prompting. Undefined when it cannot be restored. */
+/** Recreate a remembered source from its handle. Undefined when it cannot be restored. */
 export async function restoreSource(id: string): Promise<FileSource | undefined> {
   if (open.has(id)) return open.get(id);
   const row = records.get(id);
@@ -84,14 +82,13 @@ export async function restoreSource(id: string): Promise<FileSource | undefined>
   open.set(id, source);
   return source;
 }
-/** The remembered folder WenPad can read without asking that holds the file, and the file's path in it. */
+/** The remembered folder that holds the file, and the file's path in it. */
 export async function folderHolding(handle: FileHandle): Promise<{ source: FolderSource; path: string } | null> {
   for (const row of recentFolders()) {
     const live = open.get(row.id);
     const source = live instanceof FolderSource ? live : new FolderSource(row.id, row.locator as DirectoryHandle);
     let path: string | null = null;
-    // A folder from an earlier visit may need asking again, which a picker's click cannot do.
-    try { if ((await source.permission(false)) === 'granted') path = await source.locate(handle); } catch {}
+    try { path = await source.locate(handle); } catch {}
     if (path === null) continue;
     open.set(source.id, source);
     return { source, path };

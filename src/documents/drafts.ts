@@ -1,9 +1,10 @@
 import { fileName, fileTypeForName, type FileType } from './file-types';
-import { change, get, getAll } from './database';
+import { change, get, getAll, updateRows } from './database';
 import { encodeSource } from '../editor/source-projection';
 import { basename, join, suffixed } from '../sources/paths';
 import { isAt, sourceInfo } from '../sources/registry';
-import type { DocumentSession, Identity, SavedBaseline, SourceVersion } from './types';
+import type { DocumentSession } from './session';
+import type { Identity, SavedBaseline, SourceVersion } from './types';
 import { signal } from '../signal';
 interface DraftMetadata {
   title: string;
@@ -11,14 +12,10 @@ interface DraftMetadata {
   favourite: boolean;
   localBaseline: SavedBaseline | null;
 }
-export interface DraftRecord {
-  fileType: FileType;
-  favourite: boolean;
-  localBaseline: SavedBaseline | null;
+export interface DraftRecord extends DraftMetadata {
   id: string;
   identity: Identity;
   current: SourceVersion;
-  title: string;
   lastOpened: number;
   storageRevision: number;
 }
@@ -26,7 +23,7 @@ export type DraftSummary = Pick<
   DraftRecord,
   'id' | 'identity' | 'title' | 'lastOpened' | 'fileType' | 'favourite'
 > & { previewSource?: string; unsaved: boolean };
-export type SaveResult =
+export type DraftWrite =
   | { kind: 'saved'; storageRevision: number }
   | { kind: 'conflict'; stored: DraftRecord }
   | { kind: 'error'; message: string };
@@ -57,17 +54,10 @@ export function deleteDraft(id: string): Promise<void> {
 /** Point a stored draft that is not open at its file's new path, in another source when `toSourceId` says so;
  * its title follows the file name. */
 export function moveDraft(sourceId: string, from: string, to: string, toSourceId = sourceId): Promise<void> {
-  return change(['documents'], tx => {
-    const store = tx.objectStore('documents'), request = store.getAll();
-    request.onsuccess = () => {
-      for (const row of request.result as DraftRecord[])
-        if (isAt(row.identity, sourceId, from))
-          store.put({
-            ...row, identity: { kind: 'source', sourceId: toSourceId, path: to }, title: basename(to),
-            fileType: fileTypeForName(to), storageRevision: row.storageRevision + 1,
-          });
-    };
-  });
+  return updateRows<DraftRecord>('documents', row => isAt(row.identity, sourceId, from) ? {
+    ...row, identity: { kind: 'source', sourceId: toSourceId, path: to }, title: basename(to),
+    fileType: fileTypeForName(to), storageRevision: row.storageRevision + 1,
+  } : undefined);
 }
 /** Change a stored draft that no open document holds: its name and type, or whether it is a favourite. */
 export function updateDraft(id: string, patch: Partial<Pick<DraftRecord, 'title' | 'fileType' | 'favourite'>>) {
@@ -81,17 +71,11 @@ export function updateDraft(id: string, patch: Partial<Pick<DraftRecord, 'title'
 }
 /** Delete the drafts of a deleted file, or of every file under a deleted folder. */
 export function deleteDraftsAt(sourceId: string, path: string): Promise<void> {
-  return change(['documents'], tx => {
-    const store = tx.objectStore('documents'), request = store.getAll();
-    request.onsuccess = () => {
-      for (const row of request.result as DraftRecord[])
-        if (isAt(row.identity, sourceId, path)) store.delete(row.id);
-    };
-  });
+  return updateRows<DraftRecord>('documents', row => isAt(row.identity, sourceId, path) ? null : undefined);
 }
 /** Store the draft if the stored copy is still at `expectedStorageRevision`, in one transaction. */
-export async function saveDraft(record: DraftRecord, expectedStorageRevision: number): Promise<SaveResult> {
-  let result: SaveResult | undefined;
+export async function saveDraft(record: DraftRecord, expectedStorageRevision: number): Promise<DraftWrite> {
+  let result: DraftWrite | undefined;
   try {
     await change(['documents'], tx => {
       const store = tx.objectStore('documents'), request = store.get(record.id);
@@ -174,7 +158,7 @@ export type DraftStatus =
   | { kind: 'pending' }
   | { kind: 'saving'; revision: number }
   | { kind: 'saved'; revision: number }
-  | Exclude<SaveResult, { kind: 'saved' }>;
+  | Exclude<DraftWrite, { kind: 'saved' }>;
 /** Own one instance per open session. Different tabs/instances are guarded by storage CAS. */
 export class DraftAutosave {
   status: DraftStatus = { kind: 'pending' };
@@ -257,7 +241,7 @@ export class DraftAutosave {
         return true;
       }
       this.update({ kind: 'saving', revision: current.revision });
-      let result: SaveResult;
+      let result: DraftWrite;
       try {
         result = await this.save(
           {

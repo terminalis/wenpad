@@ -1,19 +1,20 @@
 import { button, el, fileDialog, markUnsaved, unreadable } from './dom';
 import { basename, dirname, imageType, join } from '../sources/paths';
 import { findFiles } from '../sources/search';
-import type { FileSource, TreeEntry } from '../sources/types';
+import type { FolderSource } from '../sources/folder';
+import type { TreeEntry } from '../sources/types';
 import { moveDialog, nameDialog, renameDialog, row } from './file-actions';
 import { icon } from './icons';
 import { moreButton, PopupMenu, type MenuItem } from './popup-menu';
 export interface FolderPanelOptions {
-  source: FileSource | null;
+  source: FolderSource | null;
   label: string | null;
   current: string | null;
   /** Shown instead of the tree when there is no usable source. */
   unavailable: string | null;
   open(path: string): Promise<string | null>;
   openFolder(): void;
-  /** File management, given only for a folder WenPad can write to. */
+  /** File management; the dialog that opens a folder's file gives none. */
   newFile?(path: string): void;
   /** Resolves with a failure reason to show, or null once the folder exists. */
   createFolder?(path: string): Promise<string | null>;
@@ -22,7 +23,6 @@ export interface FolderPanelOptions {
   move?(from: string, to: string): Promise<string | null>;
   /** Delete a file or folder; the caller asks first. */
   remove?(path: string, kind: TreeEntry['kind']): void;
-  grant?(): void;
   /** True when an open document at this path has unsaved changes. */
   unsaved?(path: string): boolean;
   signal: AbortSignal;
@@ -39,7 +39,7 @@ export function renderFolderPanel(panel: HTMLElement, o: FolderPanelOptions) {
   const source = o.source;
   if (!source) {
     panel.append(el('p', { textContent: o.unavailable ?? `This file is only in this app.` }),
-      o.grant ? button(`Allow access to ${o.label}`, o.grant) : button('Open folder…', o.openFolder));
+      button('Open folder…', o.openFolder));
     return;
   }
   const expanded = new Set(o.current ? ancestors(o.current) : []);
@@ -141,7 +141,7 @@ export function renderFolderPanel(panel: HTMLElement, o: FolderPanelOptions) {
 const ancestors = (path: string) =>
   path.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'));
 /** Choose a file from a just-opened folder. */
-export function openFolderDialog(source: FileSource, open: (path: string) => Promise<string | null>) {
+export function openFolderDialog(source: FolderSource, open: (path: string) => Promise<string | null>) {
   const controller = new AbortController();
   fileDialog(`Open a file in ${source.label}`, (body, close) => {
     body.classList.add('folder-chooser');
@@ -156,7 +156,7 @@ export function openFolderDialog(source: FileSource, open: (path: string) => Pro
 /** Insert › Image › From folder…: the folder's images as thumbnails under their folders' names, with a search once
  * there are many; picking one inserts its path relative to `current`. `thumbnail` gives an image's address. */
 export function imageFromFolderDialog(
-  source: FileSource,
+  source: FolderSource,
   current: string,
   insert: (path: string) => void,
   relative: (from: string, to: string) => string,

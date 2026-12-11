@@ -29,17 +29,12 @@ test('isWithin matches a path itself and anything under it, not lookalike siblin
 });
 
 import { describe } from 'vitest';
-import type { FileSource } from '../../src/sources/types';
 import { FolderSource } from '../../src/sources/folder';
 import { fakeDirectory } from './fake-directory';
 
 const text = (value: Uint8Array) => new TextDecoder().decode(value);
 
-/** Every source must pass this. `change` edits a file behind the source's back. */
-export function describeFileSource(
-  name: string,
-  make: (files: Record<string, string>) => { source: FileSource; change(path: string, text: string): void }
-) {
+export function describeFolder(name: string, make: (files: Record<string, string>) => { source: FolderSource }) {
   describe(name, () => {
     test('lists one level, directories first, and reads with a version', async () => {
       const { source } = make({ 'b.md': 'B', 'a/x.md': 'X' });
@@ -52,16 +47,11 @@ export function describeFileSource(
       expect(text(read.bytes)).toBe('X');
       expect(read.version).toBe(await blobVersion(bytes('X')));
     });
-    test('writes when it says it is writable', async () => {
-      const { source } = make({ 'a.md': 'A' });
-      const { version } = await source.read('a.md');
-      if (source.writable) expect((await source.write!('a.md', bytes('B'), version)).kind).toBe('written');
-      else expect(source.write).toBeUndefined();
-    });
   });
 }
 
-export function describeWritableSource(
+/** `change` edits a file behind the source's back. */
+export function describeWrites(
   name: string,
   make: (files: Record<string, string>) =>
     { source: FolderSource; change(path: string, text: string): void; text(path: string): string | undefined }
@@ -145,8 +135,8 @@ const folder = (files: Record<string, string>) => {
   const fake = fakeDirectory('project', files);
   return { source: new FolderSource('folder-1', fake.handle), change: fake.put, text: fake.text, kind: fake.kind };
 };
-describeFileSource('FolderSource', folder);
-describeWritableSource('FolderSource', folder);
+describeFolder('FolderSource', folder);
+describeWrites('FolderSource', folder);
 describeManagedSource('FolderSource', folder);
 
 import { SingleFileSource } from '../../src/sources/single-file';
@@ -161,17 +151,16 @@ const single = (files: Record<string, string>) => {
         name: path,
         getFile: async () => (await fake.handle.getFileHandle(path)).getFile(),
         createWritable: async () => (await fake.handle.getFileHandle(path)).createWritable(),
+        move: async () => {},
       },
     }),
     change: fake.put,
     text: fake.text,
   };
 };
-test('SingleFileSource lists and reads its one file', async () => {
+test('SingleFileSource reads its one file', async () => {
   const { source } = single({ 'a.md': 'A' });
-  expect(await source.list('')).toEqual([{ path: 'a.md', kind: 'file' }]);
   expect(text((await source.read('a.md')).bytes)).toBe('A');
-  expect(source.writable).toBe(true);
 });
 test('SingleFileSource writes with the version check', async () => {
   const { source, change, text: disk } = single({ 'a.md': 'one' });
@@ -255,8 +244,8 @@ const desktopFolder = (files: Record<string, string>) => {
   const fake = fakeDisk(files);
   return { source: new FolderSource('desktop-1', fake.handle), change: fake.put, text: fake.text, kind: fake.kind };
 };
-describeFileSource('FolderSource on the desktop', desktopFolder);
-describeWritableSource('FolderSource on the desktop', desktopFolder);
+describeFolder('FolderSource on the desktop', desktopFolder);
+describeWrites('FolderSource on the desktop', desktopFolder);
 describeManagedSource('FolderSource on the desktop', desktopFolder);
 
 test('desktop handles survive storage as plain data and find files inside their folder', async () => {
@@ -267,6 +256,15 @@ test('desktop handles survive storage as plain data and find files inside their 
   const source = new FolderSource('desktop-2', revived);
   expect(await source.locate(new DesktopFileHandle('C:\\project\\docs\\a.md'))).toBe('docs/a.md');
   expect(await source.locate(new DesktopFileHandle('C:\\elsewhere\\a.md'))).toBeNull();
+});
+test('a folder and a file stored by 1.0.0 are read from disk again', async () => {
+  fakeDisk({ 'docs/a.md': 'A' });
+  const folder = revive({ path: 'C:\\project', name: 'project', kind: 'directory' } as unknown as DesktopDirectoryHandle);
+  const file = revive({ path: 'C:\\project\\docs\\a.md', name: 'a.md', kind: 'file' } as unknown as DesktopFileHandle);
+  expect(text((await new FolderSource('folder-1', folder as DesktopDirectoryHandle).read('docs/a.md')).bytes)).toBe('A');
+  const source = new SingleFileSource('file-1', { handle: file as DesktopFileHandle });
+  expect(source.label).toBe('a.md');
+  expect(text((await source.read()).bytes)).toBe('A');
 });
 test('a drive or root folder is named by its path, and its children sit directly under it', () => {
   const drive = new DesktopDirectoryHandle('D:\\');

@@ -2,55 +2,48 @@ import './style.css';
 import { DevicePreferences } from './preferences';
 import { readRoute, writeRoute, type Route } from './router';
 import { focusTargets, home } from './screens/home';
-import type { OpenDocument, Workspace } from './screens/workspace';
-import { DocumentSession } from './documents/session';
+import type { Workspace } from './screens/workspace';
+import { unsaved, type DiskText, type OpenDocument } from './documents/open-document';
 import {
-  DraftAutosave, deleteDraft, deleteDraftsAt, findDraft, listRecent, loadDraft, moveDraft, saveDraft, updateDraft,
+  deleteDraft, deleteDraftsAt, findDraft, listRecent, loadDraft, moveDraft, saveDraft, updateDraft,
   type DraftRecord,
 } from './documents/drafts';
 import { exportFile } from './documents/files';
-import { hasUnsavedChanges } from './documents/save-state';
-import { extend, extensions, type Extensions, type SaveTools } from './extensions';
-import { decodeSource, encodeSource } from './editor/source-projection';
+import { extend, extensions, type Extensions } from './extensions';
 import { headingAnchors } from './editor/heading-anchors';
-import { fileName, fileTypeForName, otherTs, type FileType } from './documents/file-types';
+import { fileTypeForName, type FileType } from './documents/file-types';
 import { clearVersionsAt, moveVersions, recordVersion, versionKey } from './documents/versions';
 import {
   addFile, addFolder, folderHolding, hideFolder, isAt, loadSources, rememberedFiles,
-  restoreSource, sourceFor, type Revive,
+  restoreSource, type Revive,
 } from './sources/registry';
 import { FolderSource } from './sources/folder';
 import { countFiles, holdsRepository } from './sources/search';
-import { basename, dirname, suffixed } from './sources/paths';
+import { basename, dirname } from './sources/paths';
 import type { DirectoryHandle, FileHandle } from './sources/handle';
 import type { FileSource } from './sources/types';
-import { chooseFile, chooseFolder, pickSaveLocation } from './sources/pickers';
-import { conflictDialog } from './ui/disk-change';
+import { chooseFile, chooseFolder } from './sources/pickers';
 import { nameDialog, renameDialog } from './ui/file-actions';
 import { openFolderDialog } from './ui/folder-panel';
 import { ask, errorText, notice } from './ui/dom';
+import {
+  copyOf, documents, flushAll, newDraft, openAt, readDisk, reconcile, relocate, retain,
+} from './open-documents';
+import { createSaving } from './saving';
 const root = document.querySelector<HTMLElement>('#app')!;
 const prefs = new DevicePreferences();
-const documents = new Map<string, OpenDocument>();
 let workspace: Workspace | undefined,
   current: Route = readRoute(),
   // Startup holds navigation; a hash change meanwhile waits in pending.
   navigating = true,
   starting = true,
-  pending: Route | undefined,
-  fileSave: Promise<boolean> | undefined;
-/** A new browser-only draft. */
-function newDraft(
-  { source = '', title = 'Untitled file', fileType = 'markdown' as FileType } = {}
-): DraftRecord {
-  const id = crypto.randomUUID();
-  return { id, identity: { kind: 'local', id }, current: { source, revision: 0 }, title, fileType,
-    favourite: false, localBaseline: null, lastOpened: Date.now(), storageRevision: 0 };
-}
-/** A browser-only copy of the document, titled "name (suffix).ext". */
-function copyOf(doc: OpenDocument, suffix: string) {
-  return newDraft({ source: doc.session.current.source, title: suffixed(doc.title, suffix), fileType: doc.fileType });
-}
+  pending: Route | undefined;
+const saving = createSaving({
+  workspace: () => workspace,
+  settle,
+  rebuild: async () => { await rebuild(); refocus(); },
+});
+export const { saveTools } = saving;
 /** What Home and the workspace ask of the app. */
 const actions = {
   home: () => navigate({ screen: 'home' }),
@@ -67,33 +60,12 @@ const actions = {
   createLocal: (source: string, title: string) =>
     openNew(() => newDraft({ source, title, fileType: 'yaml' })),
   makeCopy: (doc: OpenDocument) => openNew(() => copyOf(doc, 'copy')),
-  openPath, createFile, createFolder, moveFile, deleteEntry, recovery, diskChoices,
+  openPath, createFile, createFolder, moveFile, deleteEntry, recovery,
+  diskChoices: saving.diskChoices,
   close: closeDocument,
   exportCopy,
-  save: saveFile,
+  save: (saveAs: boolean) => { if (!navigating) saving.saveFile(saveAs); },
 };
-function retain(record: DraftRecord) {
-  const existing = documents.get(record.id);
-  if (existing) return existing;
-  const session = new DocumentSession(record.current.source, {
-    id: record.id,
-    identity: record.identity,
-    revision: record.current.revision,
-  });
-  const doc: OpenDocument = {
-    session,
-    autosave: new DraftAutosave(session, record),
-    get title() { return this.autosave.metadata.title; },
-    get fileType() { return this.autosave.metadata.fileType; },
-    get favourite() { return this.autosave.metadata.favourite; },
-    get localBaseline() { return this.autosave.metadata.localBaseline; },
-    mode: 'markdown',
-    fileStatus: '',
-    diskChange: undefined,
-  };
-  documents.set(session.id, doc);
-  return doc;
-}
 /** Close a document for good, with the workspace when it shows that document. */
 function forget(doc: OpenDocument) {
   if (workspace?.document === doc) {
@@ -102,11 +74,6 @@ function forget(doc: OpenDocument) {
   }
   doc.autosave.dispose();
   documents.delete(doc.session.id);
-}
-/** Store every open document's draft. Resolves true when all of them are stored. */
-async function flushAll() {
-  const saved = await Promise.all([...documents.values()].map(doc => doc.autosave.flush()));
-  return saved.every(Boolean);
 }
 async function settle() {
   if (workspace && !(await workspace.controller.settleForPersistence())) {
@@ -124,7 +91,7 @@ async function transition(action: () => Promise<void>, { flush = true } = {}) {
     if (!(await settle())) return;
     root.inert = true;
     // A native write owns its autosave through the persisted baseline acknowledgement.
-    await fileSave;
+    await saving.underWay();
     if (flush && workspace && !(await workspace.document.autosave.flush())) return;
     await action();
   } catch (e) {
@@ -154,8 +121,8 @@ async function show(route: Route, checked = false) {
     doc.mode = 'markdown';
     if (doc.session.identity.kind === 'source') {
       const { sourceId, path } = doc.session.identity, source = await restoreSource(sourceId);
-      // Reopening checks the disk before the workspace renders, so its banner shows; never prompts.
-      if (source && !checked && (await source.permission(false)) === 'granted') {
+      // Reopening checks the disk before the workspace renders, so its banner shows.
+      if (source && !checked) {
         const disk = await readDisk(source, path).catch(() => null);
         if (disk) await reconcile(doc, disk);
       }
@@ -197,7 +164,7 @@ function goToSection(id: string, section: string) {
     .find(h => h.id === section || encodeURIComponent(h.id) === section);
   if (heading) workspace.controller.goToSource(heading.from);
 }
-/** Opens a new browser-only draft, made once the open one is stored. */
+/** Opens a new draft, made once the open one is stored. */
 function openNew(draft: () => DraftRecord) {
   void transition(() => show({ screen: 'editor', id: retain(draft()).session.id }));
 }
@@ -237,7 +204,7 @@ function closeDocument(id: string) {
             : `It has unsaved changes kept in this app.`,
           [['Save', 'save'], ['Discard changes', 'discard', 'danger']]);
         if (choice === 'cancel') return;
-        if (choice === 'save' && !(await writeFile(doc, false))) return;
+        if (choice === 'save' && !(await saving.writeFile(doc, false))) return;
         discard = choice === 'discard';
       } else discard = result === 'discarded';
     }
@@ -267,29 +234,26 @@ async function favouriteRecent(id: string, favourite: boolean) {
   await (open ? open.autosave.updateMetadata({ favourite }) : updateDraft(id, { favourite }));
   await refreshHome();
 }
-/** Home's Rename…, as File › Rename does it: on disk in a folder WenPad can write to, else the name Save as uses.
+/** Home's Rename…, as File › Rename does it: on disk in a folder, else the name Save as uses.
  * Home redraws once the dialog has closed and given focus back to the file's ⋯. */
 async function renameRecent(id: string) {
   const row = (await listRecent()).find(r => r.id === id);
   if (!row) return;
   const { identity } = row, source = identity.kind === 'source' ? await restoreSource(identity.sourceId) : undefined;
   const redraw = () => void refreshHome();
-  if (identity.kind === 'source' && source instanceof FolderSource) {
-    if ((await source.permission(true)) !== 'granted') return notice(`WenPad needs permission to open ${source.label}.`);
+  if (identity.kind === 'source' && source instanceof FolderSource)
     return renameDialog(identity.path, (from, to) => moveFile(source, from, to), redraw);
-  }
   nameDialog('Rename file', 'File name', 'Rename', row.title, async title => {
     const fileType = /\.[^.]+$/.test(title) ? fileTypeForName(title) : row.fileType, open = documents.get(id);
     await (open ? open.autosave.updateMetadata({ title, fileType }) : updateDraft(id, { title, fileType }));
     return null;
   }, '', redraw);
 }
-/** Home's Delete…, for a file in a folder: the Folder panel's delete, after asking for the folder where needed. */
+/** Home's Delete…, for a file in a folder: the Folder panel's delete. */
 async function deleteRecent(id: string) {
   const row = (await listRecent()).find(r => r.id === id);
   const { identity } = row ?? {}, source = identity?.kind === 'source' ? await restoreSource(identity.sourceId) : undefined;
   if (identity?.kind !== 'source' || !(source instanceof FolderSource)) return;
-  if ((await source.permission(true)) !== 'granted') return notice(`WenPad needs permission to open ${source.label}.`);
   await deleteEntry(source, identity.path, 'file');
   await refreshHome();
 }
@@ -350,14 +314,10 @@ async function adoptFiles(folder: FolderSource) {
   try {
     for (const file of rememberedFiles()) {
       const path = await folder.locate(file.locator).catch(() => null);
-      if (path === null || (await findDraft(folder.id, path)) ||
-        [...documents.values()].some(doc => isAt(doc.session.identity, folder.id, path))) continue;
-      const open = [...documents.values()].find(doc => isAt(doc.session.identity, file.id, file.label));
+      if (path === null || (await findDraft(folder.id, path)) || openAt(folder.id, path)) continue;
+      const open = openAt(file.id, file.label);
       if (open) {
-        open.session.identity = { kind: 'source', sourceId: folder.id, path };
-        // A save report names the old file.
-        open.fileStatus = '';
-        await open.autosave.updateMetadata({ title: basename(path), fileType: fileTypeForName(path) });
+        await relocate(open, folder.id, path);
         shown ||= workspace?.document === open;
       } else await moveDraft(file.id, file.label, path, folder.id);
       await moveVersions(versionKey(file.id, file.label), versionKey(folder.id, path));
@@ -368,20 +328,19 @@ async function adoptFiles(folder: FolderSource) {
     else if (moved && current.screen === 'home') await transition(() => show(current));
   } catch (error) { notice(error); }
 }
-function showFolder(source: FileSource) {
+function showFolder(source: FolderSource) {
   openFolderDialog(source, path => openPath(source, path));
 }
 async function openRecentFolder(id: string) {
   // Home lists only remembered folders, and those always reopen as folders.
-  const source = (await restoreSource(id))!;
-  if ((await source.permission(true)) !== 'granted') return notice(`WenPad needs permission to open ${source.label}.`);
-  await adoptFiles(source as FolderSource);
+  const source = await restoreSource(id) as FolderSource;
+  await adoptFiles(source);
   showFolder(source);
 }
 /** Reads a source file into an open document. A document still open in memory, or a stored draft, is
  * checked against the disk the same way. Returns the document, or the reason it couldn't open. */
 async function load(source: FileSource, path: string): Promise<OpenDocument | string> {
-  let disk: Disk;
+  let disk: DiskText;
   try {
     disk = await readDisk(source, path);
   } catch (error) {
@@ -389,7 +348,7 @@ async function load(source: FileSource, path: string): Promise<OpenDocument | st
     notice(failure);
     return failure;
   }
-  const known = [...documents.values()].find(doc => isAt(doc.session.identity, source.id, path));
+  const known = openAt(source.id, path);
   const record = known ? null : await findDraft(source.id, path);
   if (known || record) {
     const doc = known ?? retain(record!);
@@ -411,29 +370,6 @@ async function openPath(source: FileSource, path: string, section = ''): Promise
   navigate({ screen: 'editor', id: doc.session.id }, true, section);
   return null;
 }
-type Disk = { source: string; version: string };
-async function readDisk(source: FileSource, path: string): Promise<Disk> {
-  const read = await source.read(path), name = basename(path);
-  let text: string | null = null;
-  try { text = decodeSource(read.bytes); } catch {}
-  const other = otherTs(name, text);
-  if (other) throw Error(`${name} is ${other}, not TypeScript, so WenPad can't open it.`);
-  if (text === null) throw Error(`${name} is not a UTF-8 text file, so WenPad can't open it.`);
-  return { source: text, version: read.version };
-}
-/** Takes the file on disk as the saved version; `replace` also puts its text in the document. */
-async function adopt(doc: OpenDocument, disk: Disk, replace: boolean) {
-  if (replace) doc.session.applyWriteSource(disk.source, 'replace', doc.session.bookmark);
-  const { source, version } = disk, { revision } = doc.session.current;
-  await doc.autosave.updateMetadata({ localBaseline: { source, revision, version } });
-}
-/** A draft without unsaved changes follows the disk quietly (undoable); an edited one gets the banner. */
-async function reconcile(doc: OpenDocument, disk: Disk) {
-  doc.diskChange = undefined;
-  if (doc.localBaseline?.version === disk.version) return;
-  if (doc.localBaseline?.source === doc.session.current.source) await adopt(doc, disk, true);
-  else doc.diskChange = disk;
-}
 const taken = (source: FileSource, path: string) =>
   `${basename(path)} already exists in ${dirname(path) || source.label}.`;
 async function createFile(source: FolderSource, path: string) {
@@ -449,8 +385,7 @@ async function createFile(source: FolderSource, path: string) {
     await openPath(source, path);
   } catch (error) { notice(error); }
 }
-/** Why a file operation failed. A missing file reads the same from every source;
- * the browser's own wording names no file. */
+/** Why a file operation failed. A missing file is named by its path in its source, not its full path on disk. */
 const reason = (error: unknown, source?: FileSource, path?: string) =>
   error instanceof DOMException && error.name === 'NotFoundError' && source && path
     ? `${path} is not in ${source.label}.` : errorText(error);
@@ -468,13 +403,9 @@ async function moveFile(source: FolderSource, from: string, to: string): Promise
   try {
     if ((await source.move(from, to)) === 'exists') return taken(source, to);
   } catch (error) { return reason(error, source, from); }
-  const open = [...documents.values()].find(doc => isAt(doc.session.identity, source.id, from));
-  if (open) {
-    open.session.identity = { kind: 'source', sourceId: source.id, path: to };
-    // A save report names the old file.
-    open.fileStatus = '';
-    await open.autosave.updateMetadata({ title: basename(to), fileType: fileTypeForName(to) });
-  } else await moveDraft(source.id, from, to).catch(notice);
+  const open = openAt(source.id, from);
+  if (open) await relocate(open, source.id, to);
+  else await moveDraft(source.id, from, to).catch(notice);
   await extensions.changed?.(source, { kind: 'move', from, to }).catch(notice);
   await moveVersions(versionKey(source.id, from), versionKey(source.id, to));
   if (workspace) { await transition(rebuild); refocus(); }
@@ -493,7 +424,7 @@ function refocus() {
   if (workspace && document.activeElement === document.body) workspace.controller.focusDocument();
 }
 /** Delete a file, or a folder and everything in it, after asking.
- * Browsers cannot use the Recycle Bin, so this is permanent. */
+ * It does not go to the Recycle Bin, so this is permanent. */
 function deleteEntry(source: FolderSource, path: string, kind: 'file' | 'directory') {
   return transition(async () => {
     const name = basename(path), count = kind === 'directory' ? await countFiles(source, path) : 0;
@@ -524,112 +455,12 @@ function exportCopy() {
   void exportFile(doc.title, doc.fileType,
     async () => ((await settle()) ? doc.session.current.source : null)).catch(notice);
 }
-/** Starts writing the document to its file, unless a write is already under way. */
-function startSave(doc: OpenDocument, saveAs: boolean, overwrite = false) {
-  fileSave ??= writeFile(doc, saveAs, overwrite).finally(() => { fileSave = undefined; });
-}
-function saveFile(saveAs: boolean) {
-  if (!workspace || navigating) return;
-  const doc = workspace.document;
-  // writeFile opens the save picker immediately, within the user gesture.
-  if (saveAs || !extensions.save || !hasUnsavedChanges(doc.session.identity, doc.session.current, doc.localBaseline))
-    return startSave(doc, saveAs);
-  saveWithExtension(doc);
-}
-function saveWithExtension(doc: OpenDocument) {
-  fileSave ??= extensions.save!([doc], 'save', saveTools)
-    .then(result => (result === null ? writeFile(doc, false) : result === 'saved'))
-    .catch(error => { report(doc, errorText(error)); return false; })
-    .finally(() => { fileSave = undefined; });
-}
-function report(doc: OpenDocument, text: string) {
-  doc.fileStatus = text;
-  doc.fileStatusRevision = doc.session.current.revision;
-  if (workspace?.document === doc) workspace.fileStatus(text);
-}
-/** Save the document to its file (or a new one). Resolves true once the file on disk holds this version. */
-async function writeFile(doc: OpenDocument, saveAs: boolean, overwrite = false): Promise<boolean> {
-  const identity = doc.session.identity, source = sourceFor(identity);
-  const inPlace = !saveAs && identity.kind === 'source' && !!source?.writable;
-  const picker = inPlace ? null : pickSaveLocation(doc.title, doc.fileType);
-  try {
-    if (workspace?.document === doc && !(await settle())) { await picker; return false; }
-    const version = { ...doc.session.current }, bytes = encodeSource(version.source);
-    let target: { source: FileSource; path: string };
-    if (picker) {
-      const handle = await picker;
-      if (!handle) { report(doc, `Save canceled. Your changes are still kept in this app.`); return false; }
-      const held = await folderHolding(handle);
-      if (held) target = held;
-      else {
-        // Test doubles and some browsers give nameless handles: fall back to the suggested name.
-        const file = await addFile({ handle, name: handle.name ?? fileName(doc.title, doc.fileType) });
-        target = { source: file, path: file.label };
-      }
-    } else target = { source: source!, path: (identity as { path: string }).path };
-    const expected = picker || overwrite ? null : doc.localBaseline?.version ?? null;
-    // A writable source, or the folder or file just picked, can write.
-    const result = await target.source.write!(target.path, bytes, expected);
-    if (result.kind === 'conflict') { showConflict(doc); return false; }
-    doc.diskChange = undefined;
-    if (picker) doc.session.identity = { kind: 'source', sourceId: target.source.id, path: target.path };
-    const stored = await doc.autosave.updateMetadata({
-      localBaseline: { ...version, version: result.version },
-      ...(picker ? { title: basename(target.path), fileType: fileTypeForName(target.path) } : {}),
-    });
-    await recordVersion(versionKey(target.source.id, target.path), 'saved', version.source, result.version);
-    const later = doc.session.current.revision === version.revision ? '' : ' Later edits are not saved yet.';
-    const unrecorded = stored ? ''
-      : ` The saved state could not be recorded in this app; use the device status actions.`;
-    // A good save shows in the save state alone; the report is for what needs attention.
-    report(doc, `${later}${unrecorded}`.trim());
-    if (picker && workspace?.document === doc) { await rebuild(); refocus(); }
-    if (picker && target.source instanceof FolderSource)
-      await extensions.changed?.(target.source, { kind: 'add', path: target.path }).catch(notice);
-    return true;
-  } catch (error) {
-    report(doc, errorText(error));
-    return false;
-  }
-}
 /** For the desktop app's quit prompt: the open documents whose files lack their changes, and how to save
  * or discard them. Documents only in WenPad have no file, so they stay as drafts. */
-export const unsavedFiles = () => [...documents.values()]
-  .filter(doc => hasUnsavedChanges(doc.session.identity, doc.session.current, doc.localBaseline));
-export const saveTools: SaveTools = { write: doc => writeFile(doc, false), report };
+export const unsavedFiles = () => [...documents.values()].filter(unsaved);
 export async function discardChanges(doc: OpenDocument) {
   forget(doc);
   await deleteDraft(doc.session.id);
-}
-function diskChoices(doc: OpenDocument) {
-  const read = async () => {
-    const identity = doc.session.identity, source = sourceFor(identity);
-    if (!source || identity.kind !== 'source') throw Error('The file is unavailable.');
-    return readDisk(source, identity.path);
-  };
-  const disk = () => (doc.diskChange ? Promise.resolve(doc.diskChange) : read());
-  // Taken synchronously so the banner hides at once and later choices read the disk afresh.
-  const take = () => { const d = doc.diskChange; doc.diskChange = undefined; return d ? Promise.resolve(d) : read(); };
-  return {
-    // Comparison shows in the editor, so it only applies to the active document.
-    compare: () => void disk().then(d => {
-      if (workspace?.document === doc) workspace.controller.setComparison(d.source, 'Version on disk');
-    }, notice),
-    useDisk: () => void take().then(d => adopt(doc, d, true), notice),
-    keepMine: () => void take().then(d => adopt(doc, d, false), notice),
-    saveAs: () => startSave(doc, true),
-    overwrite: () => {
-      if (!extensions.save) return startSave(doc, false, true);
-      void take().then(d => adopt(doc, d, false)).then(() => saveWithExtension(doc)).catch(notice);
-    },
-  };
-}
-function showConflict(doc: OpenDocument) {
-  const identity = doc.session.identity;
-  doc.diskChange = undefined;
-  const choices = diskChoices(doc);
-  const name = identity.kind === 'source' ? basename(identity.path) : doc.title;
-  conflictDialog(name, workspace?.document === doc ? choices : { ...choices, compare: undefined });
 }
 window.addEventListener('hashchange', () => {
   if (starting) pending = readRoute();
@@ -667,7 +498,7 @@ export function start(version: { revive?: Revive; extensions?: Extensions } = {}
 /** Before WenPad's window closes: waits for a save under way, settles the editor and stores every open draft.
  * False when one can't be stored. */
 export async function saveDrafts() {
-  await fileSave;
+  await saving.underWay();
   if (!(await settle())) return false;
   if (await flushAll()) return true;
   notice('Some drafts could not be saved. Export them before closing WenPad.');

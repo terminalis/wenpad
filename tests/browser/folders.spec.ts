@@ -718,7 +718,7 @@ test.describe('writable folders', () => {
     await expect(dialog).toContainText('No versions yet.');
   });
 
-  test('Save as cancel and permission denial leave changes in the browser', async ({ page }) => {
+  test('canceling Save as leaves the changes in this app', async ({ page }) => {
     await page.addInitScript(() => {
       (window as any).showSaveFilePicker = async () => { throw new DOMException('Canceled', 'AbortError'); };
     });
@@ -727,30 +727,21 @@ test.describe('writable folders', () => {
     await editor(page).fill('two');
     await menu(page, 'File', 'Save as…');
     await expect(page.locator('#file-status')).toHaveText('Save canceled. Your changes are still kept in this app.');
-    await page.evaluate(() => { const proto = FileSystemDirectoryHandle.prototype as any; proto.requestPermission = async () => 'denied'; proto.queryPermission = async () => 'prompt'; });
-    await save(page);
-    await expect(page.locator('#file-status')).toHaveText('WenPad needs permission to save in project.');
     expect(await disk.read(page, 'a.md')).toBe('one');
     await expect(page.locator('#save-state')).toHaveText('Unsaved changes (kept in this app)');
   });
 
-  test('the Allow access bar shows when the folder needs permission, and Allow access shows the tree', async ({ page }) => {
-    // Headless browsers crash reading a stored folder handle after a reload, so the folder reports that it needs permission instead.
-    await page.addInitScript(() => {
-      const proto = FileSystemDirectoryHandle.prototype as any;
-      proto.queryPermission = async () => ((window as any).needsPermission ? 'prompt' : 'granted');
-      proto.requestPermission = async () => { (window as any).needsPermission = false; return 'granted'; };
-    });
-    await useFolder(page, { 'a.md': 'A' });
+  test('a Save that fails says why and leaves the file unsaved and the disk as it was', async ({ page }) => {
+    await useFolder(page, { 'a.md': 'one' });
     await openFromFolder(page, 'a.md');
-    await page.goto('/tests/browser/app/#/home');
-    await page.evaluate(() => { (window as any).needsPermission = true; });
-    await page.locator('#recent').getByRole('button', { name: 'a.md', exact: true }).click();
-    const bar = page.locator('#access-bar'), panel = folderPanel(page);
-    await expect(panel).toContainText('Allow access to project to see its files.');
-    await bar.getByRole('button', { name: 'Allow access to project', exact: true }).click();
-    await expect(bar).toBeHidden();
-    await expect(panel.getByRole('button', { name: 'a.md', exact: true })).toHaveAttribute('aria-current', 'true');
+    await editor(page).fill('two');
+    await page.evaluate(() => {
+      FileSystemFileHandle.prototype.createWritable = async () => { throw Error('Access is denied.'); };
+    });
+    await save(page);
+    await expect(page.locator('#file-status')).toHaveText('Access is denied.');
+    expect(await disk.read(page, 'a.md')).toBe('one');
+    await expect(page.locator('#save-state')).toHaveText('Unsaved changes (kept in this app)');
   });
 
   test("Home's ⋯ renames and deletes a folder's file on disk; both ⋯ menus show their icons", async ({ page }) => {
@@ -784,22 +775,6 @@ test.describe('writable folders', () => {
     await expect(page.locator('#recent')).toContainText('Your recent files will appear here.');
     expect(await disk.kind(page, 'c.md')).toBeNull();
     expect(await disk.read(page, 'b.md')).toBe('B');
-  });
-
-  test('a remembered folder without permission asks for it by name', async ({ page }) => {
-    await useFolder(page, { 'a.md': 'A' });
-    await openFromFolder(page, 'a.md');
-    await page.goto('/tests/browser/app/#/home');
-    await page.evaluate(() => {
-      const handle = FileSystemDirectoryHandle.prototype as any;
-      handle.queryPermission = async () => 'prompt';
-      handle.requestPermission = async () => 'denied';
-    });
-    await page
-      .getByRole('group', { name: 'Recent folders' })
-      .getByRole('button', { name: 'project', exact: true })
-      .click();
-    await expect(page.locator('#notice')).toContainText('WenPad needs permission to open project.');
   });
 
   test('New file with a name in use, in any letter case, offers to open that file', async ({ page }) => {

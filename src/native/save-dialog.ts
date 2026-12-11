@@ -1,7 +1,7 @@
 // The save dialog, with a section and commit message for each repository and one for other files, and the
 // one-time question for a name and email when git has none.
 import { button, el, field, fileDialog, textField } from '../ui/dom';
-import type { OpenDocument } from '../screens/workspace';
+import type { OpenDocument } from '../documents/open-document';
 import type { Author } from './git';
 import { commitTemplate, setCommitTemplate } from './messages';
 import type { Place } from './repositories';

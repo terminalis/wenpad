@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { DraftAutosave, type DraftRecord, type SaveResult } from '../../src/documents/drafts';
+import { DraftAutosave, type DraftRecord, type DraftWrite } from '../../src/documents/drafts';
 import { DocumentSession } from '../../src/documents/session';
 import { fileTypes, fileTypeForName, fileName } from '../../src/documents/file-types';
 
@@ -17,7 +17,7 @@ test('file types follow the name, and a file name adds the type extension to the
 
 test('metadata changes racing autosave drain after older writes without losing source, baseline or revision', async () => {
   const session = new DocumentSession('opened');
-  const pending: { record: DraftRecord; expected: number; done(result: SaveResult): void }[] = [];
+  const pending: { record: DraftRecord; expected: number; done(result: DraftWrite): void }[] = [];
   const autosave = new DraftAutosave(session, draft('Untitled file'),
     (record, expected) => new Promise(done => pending.push({ record, expected, done })));
   const flush = autosave.flush();

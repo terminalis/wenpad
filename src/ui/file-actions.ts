@@ -5,7 +5,7 @@ import { fileDescriptor, type FileType } from '../documents/file-types';
 import { sizeLabel } from '../documents/labels';
 import { basename, dirname, join } from '../sources/paths';
 import { findFolders } from '../sources/search';
-import type { FileSource } from '../sources/types';
+import type { FolderSource } from '../sources/folder';
 /** A tree row: icons, then the name, then optional faint detail. */
 export function row<T extends HTMLElement>(element: T, icons: IconName[], name: string, detail = ''): T {
   element.classList.add('folder-row');
@@ -85,7 +85,7 @@ export function renameDialog(path: string, move: Move, onClose?: () => void) {
 }
 /** Choose the folder to move a file into, from the folder's folders drawn as a tree with the file's own folder marked.
  * New folder… makes one beside the file, to pick next. Links to and from it are not rewritten. */
-export function moveDialog(source: FileSource, path: string, move: Move,
+export function moveDialog(source: FolderSource, path: string, move: Move,
   createFolder: (path: string) => Promise<string | null>) {
   const name = basename(path), here = dirname(path);
   fileDialog(`Move ${name}`, (body, close, footer) => {

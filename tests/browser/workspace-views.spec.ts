@@ -261,7 +261,8 @@ test('explicit save completion refreshes mounted Diff with captured version; aut
     const device = { release: null as null | (() => void), source: '' };
     (window as any).device = device;
     (window as any).showSaveFilePicker = async () => ({
-      getFile: async () => new File([device.source], 'test.md'),
+      name: 'Untitled file.md',
+      getFile: async () => new File([device.source], 'Untitled file.md'),
       createWritable: async () => {
         let next = '';
         return {

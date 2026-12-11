@@ -248,3 +248,65 @@ a:has(> .app-icon) {
 .brand img {
   flex-shrink: 0;
 }
+/* A faint editor window describing WenPad in YAML, behind the words on Home, the landing and the install page: well clear
+   of them (a 64–140px gap that grows with the window) and running off the edge. --snippet-after is how wide they run. */
+.snippet {
+  position: absolute;
+  top: 28px;
+  left: calc(var(--snippet-after) + clamp(64px, (100% - var(--snippet-after)) * 0.25, 140px));
+  width: 640px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-window);
+  opacity: 0.14;
+}
+.snippet-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  font: 600 14px var(--font-secondary);
+}
+.snippet-tile {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius);
+  background: var(--warm);
+  color: var(--accent);
+  font: 700 8px var(--font-primary);
+  letter-spacing: .02em;
+}
+.snippet pre {
+  margin: 0;
+  padding: 14px 0;
+  font: 15px/1.7 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+.snippet-number {
+  display: inline-block;
+  width: 3ch;
+  margin-right: 2ch;
+  color: var(--muted);
+  text-align: right;
+}
+.syntax-comment {
+  color: var(--syntax-comment);
+}
+.syntax-string,
+.syntax-code {
+  color: var(--syntax-string);
+}
+.syntax-url,
+.syntax-html {
+  color: var(--syntax-url);
+}
+.syntax-keyword {
+  color: var(--syntax-keyword);
+}
+.syntax-number {
+  color: var(--syntax-number);
+}

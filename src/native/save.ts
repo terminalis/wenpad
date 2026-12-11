@@ -1,7 +1,7 @@
 // Saving in a repository writes the files and commits them, through the save dialog; renames, moves and
 // deletions commit at once. Files outside repositories save as everywhere else.
 import type { FileChange, SaveResult, SaveTools } from '../extensions';
-import type { OpenDocument } from '../screens/workspace';
+import type { OpenDocument } from '../documents/open-document';
 import type { FolderSource } from '../sources/folder';
 import { basename, dirname } from '../sources/paths';
 import { notice } from '../ui/dom';

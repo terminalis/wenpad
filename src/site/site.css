@@ -96,50 +96,34 @@
 .doorway-install:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
-.doorway-snippet {
-  position: absolute;
+.doorway .snippet {
   left: calc(var(--edge) + 520 * var(--u));
   right: calc(-140 * var(--u));
   top: calc(110 * var(--u));
-  border: 1px solid var(--line);
+  width: auto;
   border-radius: calc(14 * var(--u));
-  background: var(--surface);
-  box-shadow: var(--shadow-window);
   opacity: 0.16;
   pointer-events: none;
 }
-.doorway-snippet-bar {
-  display: flex;
-  align-items: center;
+.doorway .snippet-bar {
   gap: calc(12 * var(--u));
   height: calc(56 * var(--u));
   padding: 0 calc(18 * var(--u));
-  border-bottom: 1px solid var(--line);
-  font: 600 calc(18 * var(--u)) var(--font-secondary);
+  font-size: calc(18 * var(--u));
 }
-.doorway-snippet-tile {
-  display: grid;
-  place-items: center;
+.doorway .snippet-tile {
   width: calc(34 * var(--u));
   height: calc(34 * var(--u));
   border-radius: calc(6 * var(--u));
   background: var(--accent);
   color: var(--action-ink);
-  font-size: calc(10 * var(--u));
+  font: 600 calc(10 * var(--u)) var(--font-secondary);
+  letter-spacing: normal;
 }
-.doorway-snippet pre {
-  margin: 0;
+.doorway .snippet pre {
   padding: calc(18 * var(--u)) 0;
   font: calc(20 * var(--u))/1.7 "Courier Prime", "Courier New", monospace;
-  white-space: pre;
   overflow: hidden;
-}
-.doorway-snippet .n {
-  display: inline-block;
-  width: 3ch;
-  margin-right: 2ch;
-  color: var(--muted);
-  text-align: right;
 }
 .doorway-links {
   position: absolute;
@@ -419,7 +403,7 @@
     margin-top: calc(30 * var(--u));
     font-size: calc(34 * var(--u));
   }
-  .doorway-snippet {
+  .doorway .snippet {
     left: calc(64 * var(--u));
     top: calc(560 * var(--u));
     width: calc(820 * var(--u));
@@ -449,7 +433,7 @@
     margin-top: calc(22 * var(--u));
     font-size: calc(22 * var(--u));
   }
-  .doorway-snippet {
+  .doorway .snippet {
     left: calc(20 * var(--u));
     top: calc(480 * var(--u));
     width: calc(560 * var(--u));
@@ -479,61 +463,7 @@
   inset: 0 var(--gutter);
   overflow: hidden;
   pointer-events: none;
-}
-.install-snippet {
-  position: absolute;
-  top: 28px;
-  left: calc(600px + clamp(64px, (100% - 600px) * 0.25, 140px));
-  width: 640px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-window);
-  opacity: 0.14;
-}
-.install-snippet-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 42px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--line);
-  font: 600 14px var(--font-secondary);
-}
-.install-snippet-tile {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius);
-  background: var(--warm);
-  color: var(--accent);
-  font: 700 8px var(--font-primary);
-  letter-spacing: .02em;
-}
-.install-snippet pre {
-  margin: 0;
-  padding: 14px 0;
-  font: 15px/1.7 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-}
-.install-snippet-number {
-  display: inline-block;
-  width: 3ch;
-  margin-right: 2ch;
-  color: var(--muted);
-  text-align: right;
-}
-.syntax-comment {
-  color: var(--syntax-comment);
-}
-.syntax-string {
-  color: var(--syntax-string);
-}
-.syntax-keyword {
-  color: var(--syntax-keyword);
-}
-.syntax-number {
-  color: var(--syntax-number);
+  --snippet-after: 600px;
 }
 .install-head h1 {
   margin: 0;
