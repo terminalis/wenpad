@@ -199,6 +199,13 @@ export function gettingStarted() {
 }
 /** Every release, newest first: its name, its date and its changes. */
 const releases: [name: string, date: string, changes: string[]][] = [
+  ['WenPad 1.0.1', '11 December 2026', [
+    "Starting a repository no longer erases an existing .gitignore that isn't saved as UTF-8.",
+    "Deleting a folder now says when a git repository's history would go with it.",
+    'Selected text, the current view and diagrams are easier to see in the dark theme.',
+    'Starting a second clone just after cancelling one no longer brings the first one back.',
+    'Pressing Enter twice when renaming a file no longer says the new name already exists.',
+  ]],
   ['WenPad 1.0.0', '8 December 2026', [
     'The first release, for Windows from the Microsoft Store and for Linux as a Flatpak.',
     'In a git repository, saving also commits, with a message that says what changed.',
