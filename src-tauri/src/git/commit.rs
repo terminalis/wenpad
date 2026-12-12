@@ -3,7 +3,7 @@
 use super::repository::{filter_of, hooks, last_commit, signature, Author, Stop, COMMIT_HOOKS};
 use git2::{Commit, Index, Repository, RepositoryState};
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Component, Path};
 
 /// A path WenPad saved but left out of the commit, and why: `lfs`, `filter` or `ignored`.
 #[derive(Serialize, Debug, PartialEq)]
@@ -69,6 +69,15 @@ pub fn commit(
     let mut left_out = Vec::new();
     for path in paths {
         let relative = Path::new(path);
+        if path.contains('\\')
+            || !relative
+                .components()
+                .all(|part| matches!(part, Component::Normal(_)))
+        {
+            return Err(git2::Error::from_str(&format!(
+                "{path} is not inside the repository."
+            )));
+        }
         let full = root.join(relative);
         if full.is_file() {
             if let Some(reason) = kept_out(repo, &index, relative)? {
@@ -217,6 +226,23 @@ mod tests {
             .unwrap()
             .id;
         assert_ne!(staged, in_head);
+    }
+
+    #[test]
+    fn paths_that_leave_the_repository_are_refused_and_nothing_is_committed() {
+        let (root, _repo) = repository();
+        edit(&root, "a.md", "one\n", "Add a.md");
+        let before = head(&root);
+        let outside = folder().join("x").to_string_lossy().into_owned();
+        for path in [outside.as_str(), "../x", "a/../../x"] {
+            write(&root, "a.md", "two\n");
+            let error = commit(&opened(&root), &[path.to_string()], "Leave", None).unwrap_err();
+            assert_eq!(
+                error.message(),
+                format!("{path} is not inside the repository.")
+            );
+            assert_eq!(head(&root), before);
+        }
     }
 
     #[test]
