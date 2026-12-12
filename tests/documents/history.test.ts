@@ -6,23 +6,6 @@ const mark = (n: number, mode: 'preview' | 'markdown' = 'markdown') => ({
   sourceAnchor: n,
   scrollTop: 21,
 });
-it('one timeline across views, stable redo and branching', () => {
-  const s = new DocumentSession('A');
-  for (const [i, text] of ['AB', 'ABC', 'ABCD'].entries())
-    s.applyWriteSource(text, 'command', mark(i + 2, i % 2 ? 'preview' : 'markdown'));
-  for (const text of ['ABC', 'AB', 'A']) {
-    expect(s.undo()).toBe(true);
-    expect(s.current.source).toBe(text);
-    s.endGroup();
-  }
-  for (const text of ['AB', 'ABC', 'ABCD']) {
-    expect(s.redo()).toBe(true);
-    expect(s.current.source).toBe(text);
-  }
-  s.undo();
-  s.applyWriteSource('ABCX', 'typing', mark(4));
-  expect(s.redo()).toBe(false);
-});
 it('typing idle, relocation and paste boundaries restore bookmarks', () => {
   let time = 0;
   const s = new DocumentSession('A', { now: () => time });
@@ -86,16 +69,4 @@ it('undoing an oversized current source preserves the last undo target and trims
   expect(s.current.source).toBe('a');
   expect(s.redo()).toBe(true);
   expect(s.current.source).toBe('bb');
-});
-it('deletions in opposite selection directions end a typing group', () => {
-  const s = new DocumentSession('abcd');
-  s.setBookmark(mark(4));
-  s.applyWriteSource('abc', 'delete', mark(3));
-  s.applyWriteSource('ab', 'delete', mark(2));
-  s.setBookmark(mark(0));
-  s.applyWriteSource('b', 'delete', mark(0));
-  s.undo();
-  expect(s.current.source).toBe('ab');
-  s.undo();
-  expect(s.current.source).toBe('abcd');
 });

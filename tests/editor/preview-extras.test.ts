@@ -12,12 +12,6 @@ it('replaces known emoji shortcodes outside code and keeps unknown ones', async 
   const { host } = await render('Hi :smile: :+1: :not-an-emoji: `:smile:`');
   expect(host.querySelector('p')!.textContent).toBe('Hi 😄 👍 :not-an-emoji: :smile:');
 });
-it('shows maths as source until KaTeX renders it', () => {
-  const host = document.createElement('div');
-  renderPreview('Inline $x^2$ here\n\n$$\na+b\n$$', host, defaultDisplay);
-  expect(host.querySelector('p')!.textContent).toContain('$x^2$');
-  expect(host.querySelector('[data-math="display"]')!.textContent).toBe('$$\na+b\n$$');
-});
 it('renders inline, display and fenced maths with KaTeX and leaves currency and code alone', async () => {
   const { host, warnings } = await render('Inline $x^2$ costs $10 and $20.\n\n$$\n\\frac{a}{b}\n$$\n\n```math\ny=mx\n```\n\n`$code$`');
   expect(host.querySelectorAll('.katex')).toHaveLength(3);

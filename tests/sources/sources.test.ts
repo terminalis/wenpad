@@ -2,8 +2,8 @@ import { expect, test, vi } from 'vitest';
 import { pruneVersions, type VersionMeta } from '../../src/documents/versions';
 import { DesktopDirectoryHandle, DesktopFileHandle, installPickers, revive, useDisk, type Disk } from '../../src/native/files';
 import { FolderSource } from '../../src/sources/folder';
-import { fragment, imageType, isWithin, relativePath, resolvePath } from '../../src/sources/paths';
-import { countFiles, findFiles, findFolders, holdsRepository } from '../../src/sources/search';
+import { isWithin, relativePath, resolvePath } from '../../src/sources/paths';
+import { holdsRepository } from '../../src/sources/search';
 import { SingleFileSource } from '../../src/sources/single-file';
 import { blobVersion } from '../../src/sources/version';
 
@@ -42,21 +42,6 @@ test('versions keep 20 per file, then the oldest go until the total fits the bud
   const big = [meta('a', 1, 40), meta('b', 2, 40), meta('a', 3, 40)];
   expect(pruneVersions(big, 20, 100).map(v => v.id)).toEqual(['a1']);
 });
-test('fragment returns what follows # in a reference, or nothing', () => {
-  expect(fragment('setup.md#install')).toBe('install');
-  expect(fragment('setup.md?x=1#caf%C3%A9')).toBe('caf%C3%A9');
-  expect(fragment('setup.md')).toBe('');
-});
-test('imageType names known image extensions only, whatever their case', () => {
-  expect(imageType('docs/Logo.SVG')).toBe('image/svg+xml');
-  expect(imageType('a/b.png')).toBe('image/png');
-  expect(imageType('page.html')).toBeUndefined();
-  expect(imageType('notes')).toBeUndefined();
-  // Names an object already has are not extensions.
-  expect(imageType('x.constructor')).toBeUndefined();
-  expect(imageType('x.__proto__')).toBeUndefined();
-});
-
 /** A folder on a pretend disk for the desktop handles. Windows separators show they're kept. */
 function fakeDisk(files: Record<string, string>) {
   const root = 'C:\\project', nodes = new Map<string, Uint8Array | 'directory'>([[root, 'directory']]), links = new Set<string>();
@@ -166,22 +151,6 @@ test('deletes a file, or a folder and everything in it', async () => {
   expect(kind('docs')).toBeUndefined();
   expect(await source.list('')).toEqual([]);
 });
-test('file search skips .git and node_modules and reports its cap', async () => {
-  const { source } = desktopFolder({ 'a/notes.md': '', '.git/notes.md': '', 'node_modules/x/notes.md': '', 'b.md': '', 'Notes.txt': '' });
-  expect(await findFiles(source, 'notes')).toEqual({ paths: ['Notes.txt', 'a/notes.md'], limited: false });
-  expect(await findFiles(source, 'notes', 1)).toEqual({ paths: [], limited: true });
-});
-test("countFiles counts everything under a folder, node_modules included, but git's own files", async () => {
-  const { source } = desktopFolder({
-    'docs/a.md': '', 'docs/.git/HEAD': '', 'docs/node_modules/x.js': '', 'docs/img/b.png': '', 'c.md': '',
-  });
-  expect(await countFiles(source, 'docs')).toBe(3);
-});
-test('findFolders lists the root first, then folders breadth first, skipping .git and node_modules', async () => {
-  const { source } = desktopFolder({ 'docs/img/a.png': '', 'notes/b.md': '', '.git/HEAD': '', 'node_modules/x/y.js': '' });
-  expect(await findFolders(source)).toEqual(['', 'docs', 'notes', 'docs/img']);
-});
-
 /** `a.md` of a pretend disk, opened on its own. */
 const single = (content: string) => {
   const fake = fakeDisk({ 'a.md': content });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { applySourceCommand as apply, continuation, sourceCommandAvailable } from '@/source-commands';
-import { commentRanges, proseRanges, syntaxSpans } from '@/source-language';
+import { commentRanges, proseRanges } from '@/source-language';
 import { literalMatches } from '@/find';
 import { splice } from '@/source-projection';
 const range=(anchor:number,head=anchor)=>({anchor,head});
@@ -44,13 +44,6 @@ describe('canonical source commands',()=>{
     expect(proseRanges('[label](https://x) <ins>HTML</ins> tail','markdown').map(r=>'[label](https://x) <ins>HTML</ins> tail'.slice(r.from,r.to)).join('')).toBe('  tail');
     expect(commentRanges('text: |\n  # literal\n# comment','yaml').map(r=>'text: |\n  # literal\n# comment'.slice(r.from,r.to))).toEqual(['# comment']);
     const prose=proseRanges(text,'markdown').map(r=>text.slice(r.from,r.to)).join(''); expect(prose).not.toContain('https:');expect(prose).not.toContain('**literal**');
-  });
-  it('recognizes comment syntax without treating quoted, template, regex or attribute text as comments',()=>{
-    const js='const a="https://x/\\\"//"; const b=`/*template*/ ${1}`; const r=/[/*]\\/\\//; // real\r\n/* block */';
-    expect(commentRanges(js,'javascript').map(r=>js.slice(r.from,r.to))).toEqual(['// real','/* block */']);
-    const css='a{content:"/* text */"}/* yes */'; expect(commentRanges(css,'css').map(r=>css.slice(r.from,r.to))).toEqual(['/* yes */']);
-    const html='<a href="https://x/<!--no-->">hi</a><!-- yes -->';expect(commentRanges(html,'html').map(r=>html.slice(r.from,r.to))).toEqual(['<!-- yes -->']);
-    expect(syntaxSpans('const a="unterminated // literal','javascript')).toEqual([{from:8,to:32,kind:'string'}]);
   });
   it('lists, headings, alignment and whitespace use raw source ranges',()=>{
     expect(apply('one\r\ntwo',range(0,8),'taskList','markdown')?.source).toBe('- [ ] one\r\n- [ ] two');

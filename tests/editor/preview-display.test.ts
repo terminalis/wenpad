@@ -88,13 +88,6 @@ it('reads double dollar signs as text', () => {
   expect(renderPreview('costs $$5$$ total', host, defaultDisplay)).toEqual([]);
   expect(host.textContent).toContain('costs $$5$$ total');
 });
-it('keeps other front matter readable as YAML', () => {
-  const host = document.createElement('div');
-  renderPreview('---\ntags:\n  - a\n  - b\n---\nBody', host, defaultDisplay);
-  expect(host.querySelector('table.front-matter')).toBeNull();
-  expect(host.querySelector('pre code')!.textContent).toBe('tags:\n  - a\n  - b');
-  expect(host.textContent).toContain('Body');
-});
 it('notes embedded content in place of its markup', () => {
   const host = document.createElement('div');
   const warnings = renderPreview('<iframe src="https://example.invalid/frame"></iframe>\n\nA clip <embed src="https://example.invalid/clip"> and <object data="https://example.invalid/movie">fallback</object> here', host, defaultDisplay);

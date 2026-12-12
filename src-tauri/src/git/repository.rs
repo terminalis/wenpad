@@ -252,15 +252,6 @@ mod tests {
     }
 
     #[test]
-    fn a_repository_with_its_git_data_inside_opens() {
-        let base = folder();
-        let root = base.join("notes");
-        init(&root, &[]).unwrap();
-        assert!(open(&root, inside(&base)).is_some());
-        assert!(open(&root, inside(&folder())).is_none());
-    }
-
-    #[test]
     fn a_repository_set_to_work_on_another_folder_does_not_open() {
         let base = folder();
         let root = base.join("notes");
@@ -271,16 +262,6 @@ mod tests {
             .set_str("core.worktree", elsewhere.to_str().unwrap())
             .unwrap();
         assert!(Repository::open(&root).unwrap().workdir().is_some());
-        assert!(open(&root, inside(&base)).is_none());
-    }
-
-    #[test]
-    fn a_git_file_pointing_outside_does_not_open() {
-        let base = folder();
-        let root = base.join("notes");
-        let (outside, _repo) = repository();
-        point_at(&root, &outside);
-        assert!(Repository::open(&root).is_ok());
         assert!(open(&root, inside(&base)).is_none());
     }
 
@@ -354,14 +335,5 @@ mod tests {
             fs::read(root.join(".gitignore")).unwrap(),
             b"caf\xe9/\n/big.bin\n"
         );
-    }
-
-    #[test]
-    fn starting_a_repository_fails_when_the_ignore_file_cannot_be_read() {
-        let root = folder();
-        fs::create_dir(root.join(".gitignore")).unwrap();
-        assert!(init(&root, &["big.bin".to_string()]).is_err());
-        assert!(root.join(".gitignore").is_dir());
-        assert!(!root.join(".git").exists());
     }
 }

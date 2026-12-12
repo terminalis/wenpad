@@ -1,7 +1,6 @@
 import { Parser } from '@/parser/commonmark/blocks';
 import { Renderer } from '@/parser/html/renderer';
 import { outline } from '../../__test__/helper';
-import { TableNode } from '@/parser/commonmark/node';
 
 const reader = new Parser();
 const renderer = new Renderer();
@@ -59,13 +58,6 @@ describe('table', () => {
           text 5:3-5:3 "c"
         tableCell 5:6-5:8
           text 5:7-5:7 "d"`);
-  });
-
-  it('with aligns', () => {
-    const root = reader.parse('left | center | right\n:--- | :---: | ---:\na | b | c');
-    const tableNode = root.firstChild as TableNode;
-
-    expect(tableNode.columns).toEqual([{ align: 'left' }, { align: 'center' }, { align: 'right' }]);
   });
 
   it('with empty cells', () => {

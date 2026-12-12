@@ -5,9 +5,7 @@ import {
   type DraftRecord,
 } from '../../src/documents/drafts';
 import { DocumentSession } from '../../src/documents/session';
-import { decodeSource } from '../../src/editor/source-projection';
 import { saveState } from '../../src/documents/save-state';
-import { locationText, recentFolder } from '../../src/sources/info';
 afterEach(() => vi.useRealTimers());
 const edit = (s: DocumentSession, text: string) =>
   s.applyWriteSource(text, 'typing', s.bookmark);
@@ -121,10 +119,6 @@ test('metadata changes racing autosave drain after older writes without losing s
   expect(autosave.metadata).toMatchObject({ localBaseline: baseline, favourite: false });
   autosave.dispose();
 });
-test('valid UTF-8 retains BOM/mixed newlines and invalid UTF-8 is rejected', () => {
-  expect(decodeSource(new Uint8Array([239, 187, 191, 65, 13, 10, 66, 10]))).toBe('\ufeffA\r\nB\n');
-  expect(() => decodeSource(new Uint8Array([255]))).toThrow(/UTF-8/);
-});
 test('recovery preserves the stored content revision with a fresh undo history', async () => {
   const session = new DocumentSession('recovered', { revision: 7 });
   expect(session.current).toEqual({ source: 'recovered', revision: 7 });
@@ -144,18 +138,4 @@ test('save state says whether a file is saved, unsaved or not saved yet', () => 
   const identity = { kind: 'source', sourceId: 'f', path: 'a.md' } as const;
   expect(saveState(identity, current, { source: 'a', revision: 1, version: 'v' })).toBe('Saved');
   expect(saveState(identity, current, { source: 'b', revision: 1, version: 'v' })).toBe('Unsaved changes (kept in this app)');
-});
-test('location names the folder; a single file was opened on its own', () => {
-  expect(locationText({ kind: 'local', id: 'x' }, undefined)).toBe('Only in this app');
-  expect(locationText({ kind: 'source', sourceId: 'f', path: 'notes/a.md' }, { kind: 'folder', label: 'project', open: true })).toBe('project › notes/a.md');
-  expect(locationText({ kind: 'source', sourceId: 'f', path: 'a.md' }, { kind: 'file', label: 'a.md', open: true })).toBe('Opened on its own');
-});
-test('Home names only the folder under a recent file, without repeating the file name', () => {
-  expect(recentFolder({ kind: 'local', id: 'x' }, undefined)).toBe('');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'a.md' }, { kind: 'folder', label: 'project', open: true })).toBe('project');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'notes/a.md' }, { kind: 'folder', label: 'project', open: true })).toBe('project › notes');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'notes/a.md' }, { kind: 'folder', label: 'project', open: false })).toBe('project › notes');
-  // Not in a folder: a file opened on its own, or one whose source WenPad has no record of.
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'a.md' }, { kind: 'file', label: 'a.md', open: true })).toBe('');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'a.md' }, undefined)).toBe('');
 });

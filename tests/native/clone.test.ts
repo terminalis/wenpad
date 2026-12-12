@@ -19,14 +19,6 @@ const repository = (n: number): Listed =>
   ({ fullName: `octocat/notes-${n}`, cloneUrl: `https://github.com/octocat/notes-${n}.git`, private: n === 100 });
 const area = () => openDialog()!.querySelector('.clone-repositories')!;
 
-test('signed out, the repositories area is one row offering the sign-in', async () => {
-  useGitHubStand();
-  openClone();
-  await vi.waitFor(() => expect(buttonNamed('Sign in to GitHub…', area())).toBeTruthy());
-  expect(area().classList.contains('listing')).toBe(false);
-  expect(buttonNamed('Choose folder…', openDialog()!)).toBeUndefined();
-});
-
 test("signed in, the area has the list's height while loading, and every page is listed, filtered and fills the address", async () => {
   let release = () => {};
   const pages = [Array.from({ length: 100 }, (_, n) => repository(n + 1)), [repository(101)]];

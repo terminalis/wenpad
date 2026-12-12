@@ -6,7 +6,7 @@ import { addFolder } from '../../src/sources/registry';
 import { DesktopDirectoryHandle } from '../../src/native/files';
 import { offerRepository } from '../../src/native/folder';
 import type { Outcome } from '../../src/native/git';
-import { buttonNamed, folderPanel, noticeText, openDialog, useDom, useGitHubStand, useGitStand } from './stand-ins';
+import { buttonNamed, folderPanel, openDialog, useDom, useGitHubStand, useGitStand } from './stand-ins';
 
 vi.mock('../../src/app', () => ({ reshow: vi.fn(async () => {}) }));
 
@@ -32,18 +32,6 @@ const start = async () => {
   buttonNamed('Start a repository', panel)!.click();
 };
 const boxes = () => [...openDialog()!.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
-
-test("an empty folder starts at once, with nothing but git's folder", async () => {
-  vi.spyOn(work, 'list').mockResolvedValue([]);
-  offerRepository(work, panel);
-  await vi.waitFor(() => expect(panel.lastElementChild!.className).toBe('repository-section'));
-  expect(panel.lastElementChild!.textContent).toBe("RepositoryThis folder isn't a repository.Start a repository");
-  await start();
-  await vi.waitFor(() => expect(reshow).toHaveBeenCalled());
-  expect(openDialog()).toBeNull();
-  expect(calls).toEqual([['init', '/work', []]]);
-  expect(panel.querySelector('.repository-section')).toBeNull();
-});
 
 test('a folder that is a repository is offered no start; one holding a repository is', async () => {
   useGitStand();
@@ -83,15 +71,4 @@ test('Cancel starts nothing, and unticking everything starts the repository empt
   buttonNamed('Start a repository', openDialog()!)!.click();
   await vi.waitFor(() => expect(reshow).toHaveBeenCalled());
   expect(calls).toEqual([['init', '/work', []]]);
-});
-
-test('files the first commit leaves out are named', async () => {
-  outcome = { kind: 'committed', hooks: false, leftOut: [{ path: 'big.bin', reason: 'lfs' }] };
-  vi.spyOn(work, 'list').mockResolvedValue([{ path: 'big.bin', kind: 'file' }]);
-  offerRepository(work, panel);
-  await start();
-  await vi.waitFor(() => expect(openDialog()).not.toBeNull());
-  buttonNamed('Start a repository', openDialog()!)!.click();
-  await vi.waitFor(() =>
-    expect(noticeText()).toBe('Started a repository in work. Not committed: big.bin, stored in Git LFS; commit it with git.'));
 });

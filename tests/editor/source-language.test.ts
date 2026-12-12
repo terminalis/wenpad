@@ -27,3 +27,7 @@ it.each<[FileType, string, [number, number, SyntaxSpan['kind']][]]>([
 ])('finds the spans of %s %j', (type, source, spans) => {
   expect(syntaxSpans(source, type).map(({ from, to, kind }) => [from, to, kind])).toEqual(spans);
 });
+
+it('ends a string that is never closed at the end of its line', () => {
+  expect(syntaxSpans('const a="unterminated // literal', 'javascript')).toEqual([{ from: 8, to: 32, kind: 'string' }]);
+});

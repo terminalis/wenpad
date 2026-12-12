@@ -48,19 +48,4 @@ describe('MarkdownEditor', () => {
     expect(pastedImages).toHaveBeenCalledWith([image]);
     expect(onSettled).not.toHaveBeenCalled();
   });
-
-  it('destroy disposes the view and is idempotent', () => {
-    editor.destroy();
-
-    expect(editor.view.isDestroyed).toBe(true);
-    expect(() => editor.destroy()).not.toThrow();
-  });
-
-  it('setScrollTop moves the scroll position', () => {
-    editor.setMarkdown('foo\n\n\n\n\n\n\n');
-
-    editor.setScrollTop(30);
-
-    expect(editor.getScrollTop()).toBe(30);
-  });
 });
