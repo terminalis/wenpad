@@ -199,6 +199,9 @@ export function gettingStarted() {
 }
 /** Every release, newest first: its name, its date and its changes. */
 const releases: [name: string, date: string, changes: string[]][] = [
+  ['WenPad 1.0.2', '12 December 2026', [
+    "The Flatpak's ID is now com.wenpad.wenpad.",
+  ]],
   ['WenPad 1.0.1', '11 December 2026', [
     "Starting a repository no longer erases an existing .gitignore that isn't saved as UTF-8.",
     "Deleting a folder now says when a git repository's history would go with it.",
