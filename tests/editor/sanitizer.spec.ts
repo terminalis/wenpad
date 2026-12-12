@@ -12,3 +12,8 @@ it.each([
 ])('sanitizes %s', (html, expected) => {
   expect(sanitizeHTML(html)).toBe(expected);
 });
+
+it('style attributes are stripped', () => {
+  expect(sanitizeHTML('<span style="position:fixed;inset:0">unsafe CSS</span><p style="color:red">text</p>'))
+    .toBe('<span>unsafe CSS</span><p>text</p>');
+});

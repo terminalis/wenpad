@@ -1,8 +1,10 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
 import { applySourceCommand as apply, continuation, sourceCommandAvailable } from '@/source-commands';
 import { commentRanges, proseRanges } from '@/source-language';
 import { literalMatches } from '@/find';
 import { splice } from '@/source-projection';
+import { mount } from './mount';
 const range=(anchor:number,head=anchor)=>({anchor,head});
 describe('canonical source commands',()=>{
   it('preserves BOM and mixed endings through line commands and reversed selections',()=>{
@@ -364,4 +366,33 @@ describe('ordered-list renumbering after line commands', () => {
   it('does not renumber in other file types', () => {
     expect(apply('1. a\n2. b\n', range(0), 'moveLinesDown', 'text')!.source).toBe('2. b\n1. a\n');
   });
+});
+
+it('Tab, Shift+Tab, Tab in a table, Ctrl+D and Alt+arrows each run as one undo step', () => {
+  const press = (t: ReturnType<typeof mount>, key: string, modifiers: KeyboardEventInit = {}) =>
+    t.markdown.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }));
+  const oneStep = (source: string, at: number, key: string, modifiers: KeyboardEventInit, expected: string) => {
+    const t = mount(source);
+    t.controller.selectSource(at);
+    press(t, key, modifiers);
+    expect(t.session.current.source, key).toBe(expected);
+    expect(t.session.historyStats.undoGroups, key).toBe(1);
+    expect(t.controller.execute('undo'), key).toBe(true);
+    expect(t.session.current.source, key).toBe(source);
+  };
+  oneStep('- a', 3, 'Tab', {}, '  - a');
+  oneStep('  - a', 5, 'Tab', { shiftKey: true }, '- a');
+  oneStep('one\ntwo\nthree', 0, 'd', { ctrlKey: true }, 'two\nthree');
+  oneStep('one\ntwo\nthree', 0, 'ArrowDown', { altKey: true }, 'two\none\nthree');
+  oneStep('one\ntwo\nthree', 4, 'ArrowUp', { altKey: true }, 'two\none\nthree');
+  // Tab in a table moves between cells and changes no text.
+  const table = '| a | b |\n| - | - |\n| c | d |', t = mount(table);
+  t.controller.selectSource(2);
+  for (const [key, cell] of [['Tab', 'b'], ['Tab', 'c'], ['Shift+Tab', 'b']]) {
+    press(t, 'Tab', { shiftKey: key === 'Shift+Tab' });
+    const at = table.lastIndexOf(cell);
+    expect(t.controller.getSourceSelection(), key + ' to ' + cell).toEqual({ anchor: at, head: at + 1 });
+  }
+  expect(t.session.current).toEqual({ source: table, revision: 0 });
+  expect(t.session.historyStats.undoGroups).toBe(0);
 });

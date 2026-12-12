@@ -124,3 +124,24 @@ it('hides a processing instruction on one line or across lines, as GitHub does',
     expect(host.querySelector('p')?.textContent, source).toBe('a  b');
   }
 });
+
+it('GitHub alerts, details and align render in Preview', () => {
+  const host = document.createElement('div');
+  renderPreview([
+    '> [!WARNING]\n> Mind the step',
+    '<details><summary>More</summary>inside</details>',
+    '<div align="center">Centre</div>',
+    '<p align="middle">Dropped</p>',
+    '| L | R |\n| :- | -: |\n| a | b |',
+  ].join('\n\n') + '\n', host, defaultDisplay);
+  const alert = host.querySelector('blockquote.preview-alert')!;
+  expect([alert.querySelector('strong')?.textContent, alert.textContent?.includes('Mind the step')])
+    .toEqual(['WARNING\n', true]);
+  expect(alert.textContent).not.toContain('[!WARNING]');
+  expect([host.querySelector('details summary')?.textContent, host.querySelector('details')?.textContent])
+    .toEqual(['More', 'Moreinside']);
+  expect(host.querySelector('[align="center"]')?.textContent).toBe('Centre');
+  expect([...host.querySelectorAll('p')].find(p => p.textContent === 'Dropped')?.hasAttribute('align')).toBe(false);
+  expect([...host.querySelectorAll('td')].map(cell => cell.getAttribute('align')))
+    .toEqual(['left', 'right']);
+});

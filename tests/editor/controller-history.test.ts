@@ -2,6 +2,7 @@
 import { Plugin, type EditorState, type PluginSpec, type Transaction } from 'prosemirror-state';
 import { Fragment, Slice } from 'prosemirror-model';
 import type MarkdownEditor from '@/markdown-editor';
+import { literalMatches } from '@/find';
 import { mount } from './mount';
 
 /** Has the view append fn's transaction to each one marked 'append'. */
@@ -284,4 +285,16 @@ it('a divergent accepted projection restores canonical source and reports the fa
   expect(t.controller.execute('undo')).toBe(false);
   view.dispatch(view.state.tr.insertText('!', 2));
   expect(t.session.current).toEqual({ source: 'A!\r\nB', revision: 1 });
+});
+it('Replace all is undone in one step', () => {
+  const t = mount('hello **world** and hello world');
+  const view = t.markdown.view;
+  view.dispatch(view.state.tr.insertText(' hello', view.state.doc.content.size - 1));
+  const typed = t.session.current.source, groups = t.session.historyStats.undoGroups;
+  const snapshot = t.controller.findSnapshot();
+  expect(t.controller.replaceFind(snapshot, literalMatches(snapshot.text, 'hello', false), 'greeting')).toBe(true);
+  expect(t.session.current.source).toBe('greeting **world** and greeting world greeting');
+  expect(t.session.historyStats.undoGroups).toBe(groups + 1);
+  expect(t.controller.execute('undo')).toBe(true);
+  expect(t.session.current.source).toBe(typed);
 });
