@@ -1,26 +1,3 @@
-# Builds the release artifacts and publishes the Flatpak bundle to a GitHub
-# Release. The MSIX for the Microsoft Store is built alongside.
-#
-# Triggers on version tags (v1.0.0, v1.2.3, ...): push the tag and the release
-# appears with the bundle attached. A manual run (workflow_dispatch) builds the
-# same artifacts and attaches them to the run for inspection without creating
-# a release.
-#
-# `version` refuses a tag that doesn't match package.json, and any version
-# without a <release> entry in the Flatpak metainfo: AppStream lists each
-# release with its date, and software centers show them.
-#
-# The Windows build uses the runner's preinstalled MSVC Rust and Visual
-# Studio, as ci.yml does. On MSVC the WebView2 loader is linked into the exe,
-# so no DLL ships beside it.
-#
-# `tests` is ci.yml. `build-flatpak` is flatpak.yml, which builds the bundle
-# in Flathub's CI image and lints it.
-#
-# After publishing, `publish` starts publish.yml in
-# terminalis/terminalis.github.io, which adds the new bundle to the signed
-# Flatpak repository that Flatpak installs update from.
-
 name: release
 
 on:
@@ -29,22 +6,26 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  # package.json is the one place the app version lives; Tauri reads it
-  # through tauri.conf.json's "version": "../package.json".
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       version: ${{ steps.read.outputs.version }}
+      flatpak-run: ${{ steps.bundle.outputs.run }}
     steps:
       - uses: actions/checkout@v7
 
       - name: Read the app version from package.json
         id: read
-        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' package.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Fail if tag does not match the app version
         if: github.ref_type == 'tag'
@@ -56,14 +37,28 @@ jobs:
             exit 1
           fi
 
-      - name: Fail if the Flatpak metainfo has no entry for this version
+      - name: Find the release PR's Flatpak run for this tree
+        id: bundle
+        if: github.ref_type == 'tag'
         env:
-          VERSION: ${{ steps.read.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: wenpad-flatpak-x86_64
         run: |
-          if ! grep -qF "<release version=\"$VERSION\"" flatpak/com.wenpad.wenpad.metainfo.xml; then
-            echo "flatpak/com.wenpad.wenpad.metainfo.xml has no <release version=\"$VERSION\"> entry" >&2
+          tree=$(git rev-parse HEAD^{tree})
+          run=""
+          for row in $(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$ARTIFACT&per_page=100" \
+              --jq '.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.workflow_run.id),\(.workflow_run.head_sha)"'); do
+            id=${row%,*}; sha=${row#*,}
+            meta=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.path, .event, .conclusion] | join(" ")')
+            [ "$meta" = ".github/workflows/flatpak.yml pull_request success" ] || continue
+            [ "$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha)" = "$tree" ] || continue
+            run=$id; break
+          done
+          if [ -z "$run" ]; then
+            echo "no successful flatpak.yml pull_request run built tree $tree" >&2
             exit 1
           fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
 
   build-windows:
     runs-on: windows-latest
@@ -80,7 +75,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Builds the desktop page, then the exe (no installer: tauri.windows.conf.json turns bundling off).
       - name: Build the exe
         run: npm run tauri build
 
@@ -90,37 +84,33 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: ./tools/package-msix.ps1 -Version $env:VERSION
 
-      # Not zipped: the artifact is the .msix itself, named after the file.
       - name: Attach MSIX to the run
         uses: actions/upload-artifact@v7
         with:
           path: out/WenPad_*.msix
           archive: false
 
-  tests:
-    needs: version
-    uses: ./.github/workflows/ci.yml
-
-  build-flatpak:
-    needs: version
-    uses: ./.github/workflows/flatpak.yml
-
   publish:
     runs-on: ubuntu-latest
-    needs: [version, build-windows, tests, build-flatpak]
+    needs: [version, build-windows]
     permissions:
       contents: write
+      actions: read
     if: github.ref_type == 'tag'
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      # An upload keeps only the folders after its path's first wildcard, so
-      # the bundle sits at the top of dist/.
       - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
+
+      - name: Download the release PR's Flatpak bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ needs.version.outputs.flatpak-run }}
+        run: gh run download "$RUN" -n wenpad-flatpak-x86_64 -D dist
 
       - name: Publish release
         env:
@@ -131,9 +121,7 @@ jobs:
             dist/*_x86_64.flatpak \
             --verify-tag --generate-notes --title "WenPad $VERSION"
 
-      # The Flatpak repository (terminalis/terminalis.github.io) imports each
-      # release's bundle. GITHUB_TOKEN can't start workflows in another repo, so
-      # this uses a separate token.
+      # GITHUB_TOKEN can't start workflows in another repository, so this uses a separate token.
       - name: Add the bundle to the Flatpak repository
         env:
           GH_TOKEN: ${{ secrets.FLATPAK_REPO_TOKEN }}

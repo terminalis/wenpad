@@ -1,18 +1,3 @@
-# Builds the Flatpak bundle and lints it the way Flathub does.
-#
-# Runs on pull requests that touch the packaging or the dependencies (the
-# optimised Rust build is slow, so other pull requests skip it), and from
-# release.yml, which attaches the bundle to the GitHub Release.
-#
-# The job runs in Flathub's CI image for the GNOME runtime the manifest uses;
-# keep the two versions in step. The image comes with flatpak-builder, the
-# linter (the same one org.flatpak.Builder runs) and the runtime installed.
-# --privileged lets flatpak-builder set up its build sandbox.
-#
-# Screenshots keep the metainfo's URLs on the app's website, which software
-# centers load directly. flatpak/lint-exceptions.json waives the repo lint's
-# Flathub-only screenshot checks.
-
 name: flatpak
 
 on:
@@ -26,10 +11,13 @@ on:
       - tools/flatpak-cargo-sources.sh
       - tools/flatpak-node-sources.sh
       - .github/workflows/flatpak.yml
-  workflow_call:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   flatpak:
@@ -40,16 +28,32 @@ jobs:
       options: --privileged
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
 
-      # The image has no Node. Only top-level keys sit two spaces in, so this
-      # matches package.json's own "version" and no nested one.
       - name: Read the app version from package.json
         id: read
         run: |
           version=$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' package.json)
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # Through bash, so the script needn't be marked executable in git.
+      - name: Fail if the Flatpak metainfo has no entry for this version
+        env:
+          VERSION: ${{ steps.read.outputs.version }}
+        run: |
+          if ! grep -qF "<release version=\"$VERSION\"" flatpak/com.wenpad.wenpad.metainfo.xml; then
+            echo "flatpak/com.wenpad.wenpad.metainfo.xml has no <release version=\"$VERSION\"> entry" >&2
+            exit 1
+          fi
+
+      - name: Fail if the CI image and the manifest's runtime differ
+        run: |
+          manifest=$(sed -n "s/^runtime-version: *'\{0,1\}\([0-9][0-9.]*\)'\{0,1\}.*/\1/p" flatpak/com.wenpad.wenpad.yml)
+          if [ "$manifest" != "51" ]; then
+            echo "flatpak/com.wenpad.wenpad.yml uses runtime $manifest but the job's image is gnome-51" >&2
+            exit 1
+          fi
+
       - name: Generate cargo-sources.json
         run: bash tools/flatpak-cargo-sources.sh
 
@@ -68,8 +72,6 @@ jobs:
           build-dir: builddir
           cache-key: flatpak-builder-${{ hashFiles('flatpak/com.wenpad.wenpad.yml', 'src-tauri/Cargo.lock', 'package-lock.json') }}
 
-      # flatpak-builder runs appstreamcli compose without its report, which names each screenshot
-      # left out of the catalogue and why.
       - name: Show the catalogue report
         continue-on-error: true
         run: |
