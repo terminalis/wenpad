@@ -316,6 +316,15 @@ fn files_remove(app: tauri::AppHandle, path: String) -> Result<(), String> {
     .map_err(failed)
 }
 
+/// Opens the file in the system's app for it.
+#[tauri::command(async)]
+fn files_open_externally(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let path = reach_in(&app, &path)?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|error| error.to_string())
+}
+
 /// The repository at `root`, when the page may reach `root` and the repository works on it with all its git
 /// data where the page may reach.
 fn repository_in(app: &tauri::AppHandle, root: &str) -> Result<git2::Repository, String> {
@@ -582,6 +591,7 @@ fn main() {
             files_mkdir,
             files_move,
             files_remove,
+            files_open_externally,
             git_repositories,
             git_init,
             git_untracked,

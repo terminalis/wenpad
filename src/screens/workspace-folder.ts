@@ -1,6 +1,7 @@
 import { folderOf, pathOf, unsaved, type OpenDocument } from '../documents/open-document';
 import type { WenPadController } from '../editor/controller';
 import { extensions } from '../extensions';
+import { diskJoin } from '../sources/disk';
 import { locationText } from '../sources/info';
 import { dirname, fragment, imageType, join, relativePath, resolvePath, suffixed } from '../sources/paths';
 import { isAt, sourceFor, sourceInfoFor } from '../sources/registry';
@@ -76,7 +77,11 @@ export function wireFolder(host: FolderHost): () => void {
       return url;
     };
     controller.setImageResolver(image);
-    host.folderLinks = { resolve, open: (path, section) => actions.openPath(folder, path, section), image };
+    host.folderLinks = {
+      resolve,
+      open: (path, section) => actions.openPath(folder, path, section),
+      file: reference => { const inside = resolve(reference); return inside === null ? null : diskJoin(folder.root, inside); },
+    };
     // Left unset outside a folder, which disables Insert › Image › From folder….
     host.controls.onFolderImage = () => imageFromFolderDialog(folder, path(),
       path => { controller.insertElement({ kind: 'image', url: path, text: '' }); }, relativePath, image);

@@ -22,6 +22,8 @@ export interface Disk {
   move(from: string, to: string): Promise<void>;
   /** Removes a file, or a folder with everything in it. */
   remove(path: string): Promise<void>;
+  /** Opens the file in the system's app for it. */
+  openExternally(path: string): Promise<void>;
 }
 const tauri: Disk = {
   openFile: () => invoke('files_open_file'),
@@ -37,6 +39,7 @@ const tauri: Disk = {
   mkdir: path => invoke('files_mkdir', { path }),
   move: (from, to) => invoke('files_move', { from, to }),
   remove: path => invoke('files_remove', { path }),
+  openExternally: path => invoke('files_open_externally', { path }),
 };
 export let disk: Disk = tauri;
 export const useDisk = (stand: Disk) => { disk = stand; };

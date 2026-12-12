@@ -59,6 +59,7 @@ export function memoryDisk(files: Record<string, string>, root = 'C:\\project') 
       if (!nodes.has(path)) return refused(path);
       for (const key of [path, ...inside(path)]) nodes.delete(key);
     },
+    openExternally: vi.fn(async () => {}),
   };
   useDisk(disk);
   const text = (path: string) => { const node = nodes.get(at(path)); return node instanceof Uint8Array ? new TextDecoder().decode(node) : undefined; };

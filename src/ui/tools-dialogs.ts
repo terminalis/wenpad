@@ -6,7 +6,8 @@ import { markdownLinks } from '../editor/prose-preferences';
 import { safeURL } from '../editor/safe-url';
 import { syntaxSpans } from '../editor/source-language';
 import { headingAnchors } from '../editor/heading-anchors';
-import { fragment } from '../sources/paths';
+import { disk } from '../sources/disk';
+import { fragment, imageType } from '../sources/paths';
 import { icon } from './icons';
 import {
   button, choiceRow, copyText, dropDown, el, errorText, fileDialog, listRow, notice, textField,
@@ -53,15 +54,12 @@ export function openEmail(title: string, source: string, draft: boolean) {
 export type FolderLinks = {
   resolve(url: string): string | null;
   open(path: string, section?: string): Promise<string | null>;
-  image(url: string): Promise<string | null>;
+  /** The resource's full path on disk, or null when it lies outside the folder. */
+  file(url: string): string | null;
 };
 const newTab = (href: string) => el('a', {
   className: 'action', href, target: '_blank', rel: 'noopener noreferrer', textContent: 'Open',
 });
-// A page of its own that shows one image. src is a blob: or data: URL WenPad made, with no quote;
-// no file name goes in.
-const imagePage = (src: string) =>
-  URL.createObjectURL(new Blob([`<!doctype html><img src="${src}" alt="">`], { type: 'text/html' }));
 /** The line of `source` that holds offset `from`, counting from 1. */
 const lineOf = (source: string, from: number) => source.slice(0, from).split(/\r\n|\r|\n/).length;
 // One row per resource: a link or image icon, the target and its line, then Go to line and Open, or the reason a
@@ -120,14 +118,21 @@ export function openResources(controller: WenPadController, source: string, fold
       else if (url.startsWith('#')) note('No matching heading in this file.');
       else if (!folder) note('Target unavailable without a file opened from a folder.');
       else {
-        const path = folder.resolve(url);
-        if (path === null) note('Target is outside this folder.');
-        // A relative image opens as a picture in a page of its own, so a script inside an SVG or other
-        // file never runs as WenPad; a relative link opens its file in WenPad.
-        else if (kind === 'image') void folder.image(url).then(found => found
-          ? actions.append(newTab(imagePage(found)))
-          : note(`Could not read ${path} from this folder.`));
-        else {
+        const path = folder.resolve(url), file = folder.file(url);
+        if (path === null || file === null) note('Target is outside this folder.');
+        // An image opens in the system's app for it, so a script inside an SVG never runs as WenPad; a
+        // relative link opens its file in WenPad.
+        else if (imageType(path)) {
+          const open = button('Open', async () => {
+            open.disabled = true;
+            try { await disk.openExternally(file); } catch (failure) {
+              open.remove();
+              note(String(failure));
+              actions.querySelector('button')?.focus();
+            }
+          });
+          actions.append(open);
+        } else {
           const open = button('Open', async () => {
             open.disabled = true;
             const failure = await folder.open(path, fragment(url));
