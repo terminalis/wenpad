@@ -8,10 +8,13 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "build:desktop": "vite build --mode desktop",
+    "build:e2e": "vite build --mode e2e",
     "tauri": "tauri",
-    "typecheck": "tsc --noEmit",
+    "app:build-test": "tauri build --debug --no-bundle --features e2e --config src-tauri/tauri.e2e.conf.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tests/app/tsconfig.json",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:app": "wdio run tests/app/wdio.conf.ts"
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "5.3.0",
@@ -37,6 +40,12 @@
     "@playwright/test": "1.65.2",
     "@tauri-apps/cli": "2.13.0",
     "@types/node": "26.6.11",
+    "@wdio/cli": "9.33.1",
+    "@wdio/local-runner": "9.33.1",
+    "@wdio/mocha-framework": "9.33.1",
+    "@wdio/spec-reporter": "9.33.1",
+    "@wdio/tauri-plugin": "1.5.1",
+    "@wdio/tauri-service": "1.5.1",
     "jsdom": "31.0.1",
     "type-fest": "6.0.3",
     "typescript": "7.0.2",

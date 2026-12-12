@@ -47,6 +47,12 @@ It needs Rust; on Windows also the Visual Studio Build Tools (C++), and on Linux
 
     npm run tauri dev
 
+The app's own tests drive the built app with WebdriverIO, with test dialogs that the tests answer and a temporary
+data folder in place of the app's own:
+
+    npm run app:build-test
+    npm run test:app
+
 `npm run tauri build` builds the Windows exe, and `tools/package-msix.ps1` packs it into the MSIX for the
 Microsoft Store. [flatpak/README.md](flatpak/README.md) covers building the Flatpak. A version tag runs
 `.github/workflows/release.yml`: the version lives in `package.json`, and each release needs a matching

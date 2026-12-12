@@ -609,6 +609,10 @@ fn main() {
     // Keeps access to picked files and folders after a restart; after the file plugin.
     #[cfg(not(feature = "e2e"))]
     let builder = builder.plugin(tauri_plugin_persisted_scope::init());
+    #[cfg(feature = "e2e")]
+    let builder = builder
+        .plugin(tauri_plugin_wdio::init())
+        .plugin(tauri_plugin_wdio_webdriver::init());
     builder
         // Links are opened by the window's own handlers below.
         .plugin(
