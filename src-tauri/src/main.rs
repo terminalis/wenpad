@@ -24,6 +24,7 @@ use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 #[cfg(not(feature = "e2e"))]
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_fs::FsExt;
+#[cfg(not(feature = "e2e"))]
 use tauri_plugin_opener::OpenerExt;
 
 /// Files handed to WenPad that the page hasn't taken yet.
@@ -318,13 +319,33 @@ fn files_remove(app: tauri::AppHandle, path: String) -> Result<(), String> {
     .map_err(failed)
 }
 
-/// Opens the file in the system's app for it.
-#[tauri::command(async)]
-fn files_open_externally(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    let path = reach_in(&app, &path)?;
+#[cfg(not(feature = "e2e"))]
+fn open_url(app: &tauri::AppHandle, url: &tauri::Url) {
+    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+}
+
+#[cfg(not(feature = "e2e"))]
+fn open_path(app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
     app.opener()
         .open_path(path.to_string_lossy(), None::<&str>)
         .map_err(|error| error.to_string())
+}
+
+#[cfg(feature = "e2e")]
+fn open_url(_app: &tauri::AppHandle, url: &tauri::Url) {
+    e2e::open(url.as_str());
+}
+
+#[cfg(feature = "e2e")]
+fn open_path(_app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
+    e2e::open(&path.to_string_lossy());
+    Ok(())
+}
+
+/// Opens the file in the system's app for it.
+#[tauri::command(async)]
+fn files_open_externally(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    open_path(&app, &reach_in(&app, &path)?)
 }
 
 #[tauri::command(async)]
@@ -681,12 +702,12 @@ fn main() {
             // Links open in the browser or mail app; only WenPad's own pages load in the window.
             .on_navigation(move |url| {
                 own(url) || {
-                    let _ = links.opener().open_url(url.as_str(), None::<&str>);
+                    open_url(&links, url);
                     false
                 }
             })
             .on_new_window(move |url, _| {
-                let _ = popups.opener().open_url(url.as_str(), None::<&str>);
+                open_url(&popups, &url);
                 NewWindowResponse::Deny
             });
             #[cfg(feature = "e2e")]

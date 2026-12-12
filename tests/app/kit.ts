@@ -41,13 +41,15 @@ export function offer(...answers: (string | null)[]) {
   writeFileSync(join(data, 'dialogs.json'), JSON.stringify(answers));
 }
 
-/** Starts the app's page again with no state and no dialog answers, and collects the page's errors from now on. */
+/** Starts the app's page again with no state, no dialog answers and nothing opened, and collects the page's errors
+ * from now on. */
 export async function reset() {
   // The page saves its drafts as it unloads, so the state goes once a new page has loaded.
   await browser.refresh();
   await ready();
   rmSync(join(data, 'state'), { recursive: true, force: true });
   rmSync(join(data, 'dialogs.json'), { force: true });
+  rmSync(join(data, 'opened.json'), { force: true });
   await browser.refresh();
   await ready();
   await collectErrors();
@@ -64,18 +66,26 @@ const collectErrors = () => browser.execute(() => {
  * test. */
 export const pageErrors = () => browser.execute(() => (window as any).pageErrors as string[]);
 
+// A page restoring a 1 MiB draft, as Preview's test leaves, takes as long as opening the file.
 const ready = () => browser.waitUntil(
   () => browser.execute(() => !!document.getElementById('app') && !document.getElementById('app')!.inert),
-  { timeoutMsg: '#app never became interactive' });
+  { timeout: 30000, timeoutMsg: '#app never became interactive' });
 
 export const onDisk = (path: string) => readFileSync(path, 'utf8');
 
+/** The URLs and paths the app handed to the system's browser, mail app or file app since reset(), which the test
+ * app notes instead of opening. */
+export function opened(): string[] {
+  try { return JSON.parse(readFileSync(join(data, 'opened.json'), 'utf8')); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []; throw error; }
+}
+
 let relaunched: launcher | undefined, restarting: (() => Promise<void>) | undefined, overwritten = false;
-/** Quits the app by closing its window, as a person does, and starts it again with the same state folder.
- * The test's session ends first and a second session closes the window, so no session is left in the app that quit;
- * the next session starts in the new app. When the test's last session ends, the new app stops, and the runner starts
- * its own again for the next spec. */
-export async function restart() {
+/** Quits the app by closing its window, as a person does, and starts it again with the same state folder, handing it
+ * these files as the system's "Open with" does. The test's session ends first and a second session closes the window,
+ * so no session is left in the app that quit; the next session starts in the new app. When the test's last session
+ * ends, the new app stops, and the runner starts its own again for the next spec. */
+export async function restart(...files: string[]) {
   const server = `http://${browser.options.hostname}:${browser.options.port}`;
   const second = await fetch(`${server}/session`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ capabilities: {} }),
@@ -83,7 +93,7 @@ export async function restart() {
   restarting = async () => {
     await fetch(`${server}/session/${second}/window`, { method: 'DELETE' });
     while (await fetch(`${server}/status`).then(() => true, () => false)) await setTimeout(100);
-    const capabilities = structuredClone(app);
+    const capabilities = { ...structuredClone(app), 'wdio:tauriServiceOptions': { appArgs: files } };
     relaunched = new launcher(service, capabilities, {});
     await relaunched.onPrepare({}, [capabilities]);
   };
@@ -103,6 +113,66 @@ export async function restart() {
   await browser.tauri.switchWindow('main');
   await ready();
   await collectErrors();
+}
+
+// The clipboard through the system's own tools. Windows' runs in a single-threaded apartment, as its clipboard needs,
+// and stops at the first error; the text travels as base64, which the console's code page can't change.
+const powershell = (script: string) => execFileSync('powershell',
+  ['-NoProfile', '-NonInteractive', '-Sta', '-Command',
+    `$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Windows.Forms; ${script}`],
+  { encoding: 'utf8' });
+const formatted = 'The clipboard holds formatted content; copy plain text or clear it before running the Paste test.';
+
+/** The text on the system clipboard; '' when it is empty. Anything besides plain text is refused before the test
+ * writes, as only plain text can be put back. */
+function readClipboard() {
+  if (process.platform === 'win32')
+    return Buffer.from(powershell('$clipboard = [Windows.Forms.Clipboard]::GetDataObject(); '
+      + "$plain = 'UnicodeText', 'Text', 'OEMText', 'Locale', 'System.String'; "
+      + 'if ($clipboard -and ($clipboard.GetFormats() | Where-Object { $plain -notcontains $_ })) '
+      + `{ throw '${formatted}' } `
+      + 'if ([Windows.Forms.Clipboard]::ContainsText()) { '
+      + '[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([Windows.Forms.Clipboard]::GetText())) }').trim(),
+    'base64').toString('utf8');
+  const xclip = (target: string) =>
+    execFileSync('xclip', ['-selection', 'clipboard', '-t', target, '-o'], { encoding: 'utf8', stdio: 'pipe' });
+  let targets: string[];
+  try { targets = xclip('TARGETS').split('\n').filter(Boolean); }
+  catch (error) {
+    // xclip's answer when nothing owns the clipboard.
+    if (/target TARGETS not available/.test(String((error as { stderr?: string }).stderr))) return '';
+    throw error;
+  }
+  const plain = ['TARGETS', 'TIMESTAMP', 'MULTIPLE', 'SAVE_TARGETS', 'UTF8_STRING', 'STRING', 'TEXT', 'COMPOUND_TEXT'];
+  if (targets.some(target => !plain.includes(target) && !target.startsWith('text/plain'))) throw new Error(formatted);
+  return targets.length ? xclip(targets.includes('UTF8_STRING') ? 'UTF8_STRING' : 'STRING') : '';
+}
+
+/** Puts text on the system clipboard; '' empties it. */
+function writeClipboard(text: string) {
+  if (process.platform === 'win32')
+    powershell('$text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('
+      + `'${Buffer.from(text).toString('base64')}')); `
+      + 'if ($text) { [Windows.Forms.Clipboard]::SetText($text) } else { [Windows.Forms.Clipboard]::Clear() }');
+  // xclip stays behind to serve the clipboard, holding open any output it was given.
+  else execFileSync('xclip', ['-selection', 'clipboard'], { input: text, stdio: ['pipe', 'ignore', 'ignore'] });
+}
+
+/** Runs `test` with `text` on the system clipboard, and puts back the text that was there whether it passes or not.
+ * Nothing is written when the clipboard can't be read. */
+export async function withClipboard(text: string, test: () => Promise<void>) {
+  const kept = readClipboard();
+  let failure: { error: unknown } | undefined;
+  try {
+    writeClipboard(text);
+    await test();
+  } catch (error) { failure = { error }; }
+  try { writeClipboard(kept); }
+  catch (error) {
+    if (!failure) throw error;
+    console.error('The clipboard could not be put back:', error);
+  }
+  if (failure) throw failure.error;
 }
 
 /** Every row of one of the app's state stores. */

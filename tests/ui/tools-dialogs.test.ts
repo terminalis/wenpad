@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { WenPadController } from '../../src/editor/controller';
 import { diskJoin } from '../../src/sources/disk';
-import { openResources } from '../../src/ui/tools-dialogs';
+import { openComparison, openResources } from '../../src/ui/tools-dialogs';
 import { memoryDisk } from '../disk-stand-in';
 import { useDom } from '../native/stand-ins';
 
@@ -31,4 +31,19 @@ test('Open on a folder document still opens it in WenPad', async () => {
   await Promise.resolve();
   expect(opened).toEqual([['notes/b.md', 'top']]);
   expect(stand.disk.openExternally).not.toHaveBeenCalled();
+});
+
+test('Compare files shows Diff against the chosen file', async () => {
+  useDom();
+  let picker: HTMLInputElement | undefined;
+  const click = vi.spyOn(HTMLElement.prototype, 'click').mockImplementation(function (this: HTMLElement) {
+    picker = this as HTMLInputElement;
+  });
+  const setComparison = vi.fn();
+  openComparison({ setComparison } as unknown as WenPadController);
+  click.mockRestore();
+  expect(picker!.type).toBe('file');
+  Object.defineProperty(picker, 'files', { value: [new File([new TextEncoder().encode('Chosen líne\n')], 'b.md')] });
+  picker!.dispatchEvent(new Event('change'));
+  await vi.waitFor(() => expect(setComparison).toHaveBeenCalledWith('Chosen líne\n', 'b.md'));
 });

@@ -1,4 +1,4 @@
-// End-to-end tests' stand-ins for what a person does outside the page, such as answering a file dialog.
+// End-to-end tests' stand-ins for what happens outside the page, such as answering a file dialog or opening a link.
 
 use std::path::PathBuf;
 
@@ -22,4 +22,18 @@ pub fn answer() -> Option<PathBuf> {
     std::fs::write(&queue, serde_json::to_vec(&answers).unwrap())
         .expect("dialogs.json must be writable");
     first.map(PathBuf::from)
+}
+
+/// Notes a URL or path the app would hand to the system's browser, mail app or file app, at the end of
+/// `opened.json`, so that a test run opens nothing outside the app.
+pub fn open(target: &str) {
+    let file = data_dir().join("opened.json");
+    let mut opened: Vec<String> = std::fs::read(&file)
+        .map(|bytes| {
+            serde_json::from_slice(&bytes).expect("opened.json must be a JSON array of strings")
+        })
+        .unwrap_or_default();
+    opened.push(target.to_string());
+    std::fs::write(&file, serde_json::to_vec(&opened).unwrap())
+        .expect("opened.json must be writable");
 }
