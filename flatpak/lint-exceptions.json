@@ -1,5 +1,5 @@
 {
-  "io.github.terminalis.WenPad": [
+  "com.wenpad.wenpad": [
     "appstream-external-screenshot-url",
     "appstream-screenshots-not-mirrored-in-ostree"
   ]
