@@ -70,6 +70,11 @@
   </supports>
 
   <releases>
+    <release version="1.0.2" date="2026-12-12">
+      <description>
+        <p>The Flatpak's ID is now com.wenpad.wenpad.</p>
+      </description>
+    </release>
     <release version="1.0.1" date="2026-12-11">
       <description>
         <p>Keeps your .gitignore when starting a repository, says when deleting a folder loses git history, and makes selected text and diagrams easier to see in the dark theme.</p>

@@ -318,9 +318,9 @@ test('Help opens as a dialog, guides separate, shortcuts assigned/platform-speci
   await command(page, "What's new");
   const news = dialog(page, "What's new").locator('details');
   await expect(news.first()).toHaveAttribute('open', '');
-  await expect(news.first().locator('summary')).toHaveText('WenPad 1.0.111 December 2026');
+  await expect(news.first().locator('summary')).toHaveText('WenPad 1.0.212 December 2026');
   await expect(news.first().locator('li').first())
-    .toHaveText("Starting a repository no longer erases an existing .gitignore that isn't saved as UTF-8.");
+    .toHaveText("The Flatpak's ID is now com.wenpad.wenpad.");
   await close(page, "What's new");
   await command(page, 'Keyboard shortcuts');
   let d = dialog(page, 'Keyboard shortcuts');
