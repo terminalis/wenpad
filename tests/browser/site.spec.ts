@@ -208,10 +208,7 @@ test('no sideways scroll anywhere on the page', async ({ page }) => {
   }
 });
 
-test('the site and Home are titled WenPad', async ({ page }) => {
+test('the site is titled WenPad', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('WenPad');
-  await page.goto('/tests/browser/app/#/home');
-  await expect(page.locator('#home')).toBeVisible();
   await expect(page).toHaveTitle('WenPad');
 });

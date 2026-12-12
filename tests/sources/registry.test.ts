@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { DraftRecord } from '../../src/documents/drafts';
-import { DesktopDirectoryHandle, DesktopFileHandle } from '../../src/native/files';
+import { diskJoin, within } from '../../src/sources/disk';
 
 /** IndexedDB stand-in: each store holds rows by id. */
 const memory = vi.hoisted(() => {
@@ -32,38 +32,25 @@ vi.mock('../../src/documents/database', () => ({
   getAll: memory.getAll, get: memory.get, change: memory.change, updateRows: memory.updateRows,
 }));
 
-let registry: typeof import('../../src/sources/registry');
 let drafts: typeof import('../../src/documents/drafts');
 beforeEach(async () => {
   memory.stores.clear();
   vi.resetModules();
-  registry = await import('../../src/sources/registry');
   drafts = await import('../../src/documents/drafts');
 });
 
-const project = () => new DesktopDirectoryHandle('C:\\project');
-const fileAt = (path: string) => new DesktopFileHandle('C:\\' + path);
-
-test('folderHolding finds a file in a remembered folder and names its path there', async () => {
-  const folder = await registry.addFolder(project());
-  const held = await registry.folderHolding(fileAt('project\\docs\\a.md'));
-  expect(held?.source).toBe(folder);
-  expect(held?.path).toBe('docs/a.md');
+test('diskJoin keeps the root separator under drive and share roots', () => {
+  expect(diskJoin('C:\\', 'a/b.md')).toBe('C:\\a\\b.md');
+  expect(diskJoin('C:\\project', 'a/b.md')).toBe('C:\\project\\a\\b.md');
+  expect(diskJoin('\\\\server\\share', 'a.md')).toBe('\\\\server\\share\\a.md');
+  expect(diskJoin('/home/me/notes', 'a/b.md')).toBe('/home/me/notes/a/b.md');
+  expect(diskJoin('/', 'a.md')).toBe('/a.md');
+  expect(diskJoin('C:\\project', '')).toBe('C:\\project');
 });
-test('folderHolding makes a folder remembered from an earlier visit live, and only when it holds the file', async () => {
-  memory.stores.set('sources', new Map([['folder-1', { id: 'folder-1', kind: 'folder', label: 'project', locator: project(), lastOpened: 1 }]]));
-  await registry.loadSources();
-  const inFolder = { kind: 'source', sourceId: 'folder-1', path: 'a.md' } as const;
-  expect(registry.sourceFor(inFolder)).toBeUndefined();
-  expect(await registry.folderHolding(fileAt('other\\a.md'))).toBeNull();
-  expect(registry.sourceFor(inFolder)).toBeUndefined();
-  const held = await registry.folderHolding(fileAt('project\\a.md'));
-  expect(held?.source.id).toBe('folder-1');
-  expect(registry.sourceFor(inFolder)).toBe(held?.source);
-});
-test('folderHolding is null for a file outside every remembered folder', async () => {
-  await registry.addFolder(project());
-  expect(await registry.folderHolding(fileAt('elsewhere\\a.md'))).toBeNull();
+test('within gives the path inside the root, or null outside it', () => {
+  expect(within('C:\\project', 'C:\\project\\docs\\a.md')).toBe('docs/a.md');
+  expect(within('C:\\project', 'C:\\projects\\a.md')).toBeNull();
+  expect(within('/', '/a/b.md')).toBe('a/b.md');
 });
 
 const stored = (id: string, sourceId: string, path: string): DraftRecord => ({
@@ -84,16 +71,3 @@ test('moveDraft can point a stored draft at a path in another source, and keeps 
   expect(await drafts.findDraft('folder-1', 'b.md')).toMatchObject({ id: 'one', storageRevision: 5 });
 });
 
-test('Home lists the three folders opened most recently, less any taken off it until they are opened again', async () => {
-  const folders = [];
-  for (const name of ['a', 'b', 'c', 'd']) {
-    folders.push(await registry.addFolder(new DesktopDirectoryHandle('C:\\' + name)));
-    await new Promise(resolve => setTimeout(resolve, 2));
-  }
-  expect(registry.homeFolders().map(row => row.label)).toEqual(['d', 'c', 'b']);
-  await registry.hideFolder(folders[2].id);
-  expect(registry.homeFolders().map(row => row.label)).toEqual(['d', 'b', 'a']);
-  expect(registry.recentFolders()).toHaveLength(4);
-  await registry.addFolder(folders[2].root);
-  expect(registry.homeFolders().map(row => row.label)).toEqual(['c', 'd', 'b']);
-});

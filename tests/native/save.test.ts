@@ -2,7 +2,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { addFile, addFolder } from '../../src/sources/registry';
 import type { FolderSource } from '../../src/sources/folder';
-import { DesktopDirectoryHandle, DesktopFileHandle } from '../../src/native/files';
 import type { Author, Git, Outcome } from '../../src/native/git';
 import { setCommitTemplate } from '../../src/native/messages';
 import { changed, saveAll, useDialogs } from '../../src/native/save';
@@ -25,8 +24,8 @@ const answer = (value: (groups: SaveGroup[]) => SaveAnswer) =>
 
 beforeEach(async () => {
   useDom();
-  work = await addFolder(new DesktopDirectoryHandle('/work'));
-  loose = (await addFile({ handle: new DesktopFileHandle('/loose/b.md') })).id;
+  work = await addFolder('/work');
+  loose = (await addFile({ path: '/loose/b.md' })).id;
   commits.length = 0;
   authors.length = 0;
   shown = [];
@@ -157,7 +156,7 @@ test('an image waiting for its document\'s save stays out of a rename and goes w
 });
 
 test('a move out of a repository commits the removal there', async () => {
-  const both = await addFolder(new DesktopDirectoryHandle('/both'));
+  const both = await addFolder('/both');
   useGitStand({ repositories: async () => ['notes'], commit });
   await changed(both, { kind: 'move', from: 'notes/a.md', to: 'plain/a.md' });
   expect(commits).toEqual([['/both/notes', ['a.md'], 'Delete a.md']]);

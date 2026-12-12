@@ -6,9 +6,8 @@ type Shot = keyof typeof shots;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Screenshots of the real app, made by scripts/landing-shots.ts (npm run landing-shots), except the desktop app's,
- * captured by hand. Each comes in light and dark; only the one in view loads, and phones get their own size where
- * the shot has one.
+ * Screenshots of the real app. Each comes in light and dark; only the one in view loads, and phones get their own
+ * size where the shot has one.
  */
 const picture = (name: Shot, theme: 'light' | 'dark') => {
   const { desktop: [width, height], phone } = shots[name] as { desktop: number[]; phone?: number[] };

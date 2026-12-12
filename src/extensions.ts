@@ -1,4 +1,4 @@
-// What the desktop app adds to the shared app through start(): its git and GitHub. The browser tests' page adds none of its own.
+// What the desktop app adds to the shared app through start(): its git and GitHub.
 import type { Identity } from './documents/types';
 import type { OpenDocument } from './documents/open-document';
 import type { FolderSource } from './sources/folder';

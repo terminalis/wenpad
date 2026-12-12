@@ -1,12 +1,11 @@
 // Clone repository: from an HTTPS address, or one of the signed-in account's repositories, into a new folder named
 // after it inside a folder the writer picks with Clone…, starting where they last cloned. The clone then opens as a
 // folder, on the repository's default branch.
-import { open } from '@tauri-apps/plugin-dialog';
-import { openFolderHandle } from '../app';
+import { openFolderPath } from '../app';
+import { disk } from '../sources/disk';
 import { button, el, field, fileDialog, notice, onEnter, textField } from '../ui/dom';
 import { icon } from '../ui/icons';
 import type { Action } from '../ui/menus';
-import { DesktopDirectoryHandle } from './files';
 import { github, isFailure, type Cloned, type Listed, type Step } from './github';
 import { failureText, signIn, signedIn } from './sign-in';
 import { stored } from './stored';
@@ -44,8 +43,8 @@ export function openClone() {
       if (!address.value.startsWith('https://')) { status.textContent = httpsOnly; return; }
       status.textContent = '';
       start.disabled = true;
-      const folder = await open({ directory: true, recursive: true, defaultPath: lastFolder.get() ?? undefined, title: 'Clone into' });
-      if (typeof folder !== 'string') { start.disabled = false; return; }
+      const folder = await disk.chooseFolder({ title: 'Clone into', start: lastFolder.get() ?? undefined });
+      if (!folder) { start.disabled = false; return; }
       cloning = true;
       status.textContent = 'Starting…';
       let cloned: Cloned | null = null;
@@ -63,7 +62,7 @@ export function openClone() {
       if (cancelled || !cloned) return;
       lastFolder.set(folder);
       close();
-      await openFolderHandle(new DesktopDirectoryHandle(cloned.folder));
+      await openFolderPath(cloned.folder);
       if (cloned.filtered.length)
         notice(`These files arrived in their stored form, because git converts them with a filter WenPad can't run, `
           + `such as Git LFS: ${named(cloned.filtered)}.`);

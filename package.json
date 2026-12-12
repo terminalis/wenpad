@@ -11,16 +11,13 @@
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:browser": "playwright test",
-    "landing-shots": "playwright test --config scripts/landing-shots.config.ts"
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "5.3.0",
     "@fontsource/courier-prime": "5.3.0",
     "@fontsource/source-sans-3": "5.3.1",
     "@tauri-apps/api": "2.13.0",
-    "@tauri-apps/plugin-dialog": "2.9.0",
-    "@tauri-apps/plugin-fs": "2.8.0",
     "dompurify": "3.5.0",
     "entities": "9.0.0",
     "fflate": "0.8.3",

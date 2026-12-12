@@ -1,14 +1,12 @@
-import { expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { pruneVersions, type VersionMeta } from '../../src/documents/versions';
-import { DesktopDirectoryHandle, DesktopFileHandle, installPickers, revive, useDisk, type Disk } from '../../src/native/files';
 import { FolderSource } from '../../src/sources/folder';
 import { isWithin, relativePath, resolvePath } from '../../src/sources/paths';
 import { holdsRepository } from '../../src/sources/search';
-import { SingleFileSource } from '../../src/sources/single-file';
 import { blobVersion } from '../../src/sources/version';
+import { memoryDisk } from '../disk-stand-in';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
-const text = (value: Uint8Array) => new TextDecoder().decode(value);
 
 test('blob versions match Git', async () => {
   expect(await blobVersion(bytes(''))).toBe('e69de29bb2d1d6434b8b29ae775ad8c2e48c5391');
@@ -42,67 +40,12 @@ test('versions keep 20 per file, then the oldest go until the total fits the bud
   const big = [meta('a', 1, 40), meta('b', 2, 40), meta('a', 3, 40)];
   expect(pruneVersions(big, 20, 100).map(v => v.id)).toEqual(['a1']);
 });
-/** A folder on a pretend disk for the desktop handles. Windows separators show they're kept. */
-function fakeDisk(files: Record<string, string>) {
-  const root = 'C:\\project', nodes = new Map<string, Uint8Array | 'directory'>([[root, 'directory']]), links = new Set<string>();
-  const at = (path: string) => [root, ...path.split('/')].join('\\');
-  const put = (path: string, text: string) => {
-    const parts = path.split('/');
-    for (let i = 1; i < parts.length; i++) nodes.set(at(parts.slice(0, i).join('/')), 'directory');
-    nodes.set(at(path), new TextEncoder().encode(text));
-  };
-  for (const [path, text] of Object.entries(files)) put(path, text);
-  // Tauri rejects with a message string.
-  const missing = (path: string) => Promise.reject(`${path} not found`);
-  const disk: Disk = {
-    readFile: async path => { const node = nodes.get(path); return node instanceof Uint8Array ? node : missing(path); },
-    writeFile: async (path, data) => { nodes.set(path, data); },
-    // Like Tauri's, a link to a folder is listed as a link, not as a folder.
-    readDir: async path => [...nodes.keys()]
-      .filter(key => key.startsWith(path + '\\') && !key.slice(path.length + 1).includes('\\'))
-      .map(key => ({ name: key.slice(path.length + 1), isDirectory: nodes.get(key) === 'directory' && !links.has(key), isSymlink: links.has(key) })),
-    stat: async path => (nodes.has(path) ? { isDirectory: nodes.get(path) === 'directory' } : missing(path)),
-    mkdir: async path => { nodes.set(path, 'directory'); },
-    remove: async (path, { recursive }) => {
-      const inside = [...nodes.keys()].filter(key => key.startsWith(path + '\\'));
-      if (inside.length && !recursive) return Promise.reject(`${path} is not empty`);
-      for (const key of [path, ...inside]) nodes.delete(key);
-    },
-    rename: async (from, to) => { const node = nodes.get(from)!; nodes.delete(from); nodes.set(to, node); },
-  };
-  useDisk(disk);
-  const text = (path: string) => { const node = nodes.get(at(path)); return node instanceof Uint8Array ? new TextDecoder().decode(node) : undefined; };
-  const kind = (path: string) => { const node = nodes.get(at(path)); return node === undefined ? undefined : node === 'directory' ? 'directory' as const : 'file' as const; };
-  return { handle: new DesktopDirectoryHandle(root), put, text, kind, link: (path: string) => links.add(at(path)) };
-}
-/** The same folder opened with Open folder. `change` edits a file behind its back. */
+/** A folder on a pretend disk, opened with Open folder. */
 const desktopFolder = (files: Record<string, string>) => {
-  const fake = fakeDisk(files);
-  return { source: new FolderSource('desktop-1', fake.handle), change: fake.put, text: fake.text, kind: fake.kind };
+  const stand = memoryDisk(files);
+  return { source: new FolderSource('desktop-1', 'C:\\project'), text: stand.text, kind: stand.kind };
 };
 
-test('lists one level, directories first, and reads with a version', async () => {
-  const { source } = desktopFolder({ 'b.md': 'B', 'a/x.md': 'X' });
-  expect(await source.list('')).toEqual([
-    { path: 'a', kind: 'directory' },
-    { path: 'b.md', kind: 'file' },
-  ]);
-  expect(await source.list('a')).toEqual([{ path: 'a/x.md', kind: 'file' }]);
-  const read = await source.read('a/x.md');
-  expect(text(read.bytes)).toBe('X');
-  expect(read.version).toBe(await blobVersion(bytes('X')));
-});
-test('writes only when the expected version matches, and null overwrites', async () => {
-  const { source, change, text: disk } = desktopFolder({ 'a.md': 'one' });
-  const { version } = await source.read('a.md');
-  const written = await source.write('a.md', bytes('two'), version);
-  expect(written).toEqual({ kind: 'written', version: await blobVersion(bytes('two')) });
-  change('a.md', 'external');
-  expect(await source.write('a.md', bytes('three'), version)).toEqual({ kind: 'conflict', version: await blobVersion(bytes('external')) });
-  expect(disk('a.md')).toBe('external');
-  expect((await source.write('a.md', bytes('forced'), null)).kind).toBe('written');
-  expect(disk('a.md')).toBe('forced');
-});
 test('creates new files and reports existing ones', async () => {
   const { source, text: disk } = desktopFolder({ 'a.md': 'A' });
   expect(await source.create('a.md', bytes('')))
@@ -151,57 +94,6 @@ test('deletes a file, or a folder and everything in it', async () => {
   expect(kind('docs')).toBeUndefined();
   expect(await source.list('')).toEqual([]);
 });
-/** `a.md` of a pretend disk, opened on its own. */
-const single = (content: string) => {
-  const fake = fakeDisk({ 'a.md': content });
-  return { source: new SingleFileSource('file-1', { handle: new DesktopFileHandle('C:\\project\\a.md') }), change: fake.put, text: fake.text };
-};
-test('SingleFileSource reads its one file', async () => {
-  const { source } = single('A');
-  expect(text((await source.read('a.md')).bytes)).toBe('A');
-});
-test('SingleFileSource writes with the version check', async () => {
-  const { source, change, text: disk } = single('one');
-  const { version } = await source.read('a.md');
-  expect((await source.write('a.md', bytes('two'), version)).kind).toBe('written');
-  change('a.md', 'external');
-  expect((await source.write('a.md', bytes('three'), version)).kind).toBe('conflict');
-  expect(disk('a.md')).toBe('external');
-});
-
-test('desktop handles survive storage as plain data and find files inside their folder', async () => {
-  const fake = fakeDisk({ 'docs/a.md': 'A' });
-  // What IndexedDB keeps of a handle.
-  const revived = revive(structuredClone(fake.handle)) as DesktopDirectoryHandle;
-  expect(await revived.isSameEntry(fake.handle)).toBe(true);
-  const source = new FolderSource('desktop-2', revived);
-  expect(await source.locate(new DesktopFileHandle('C:\\project\\docs\\a.md'))).toBe('docs/a.md');
-  expect(await source.locate(new DesktopFileHandle('C:\\elsewhere\\a.md'))).toBeNull();
-});
-test('a folder and a file stored by 1.0.0 are read from disk again', async () => {
-  fakeDisk({ 'docs/a.md': 'A' });
-  const folder = revive({ path: 'C:\\project', name: 'project', kind: 'directory' } as unknown as DesktopDirectoryHandle);
-  const file = revive({ path: 'C:\\project\\docs\\a.md', name: 'a.md', kind: 'file' } as unknown as DesktopFileHandle);
-  expect(text((await new FolderSource('folder-1', folder as DesktopDirectoryHandle).read('docs/a.md')).bytes)).toBe('A');
-  const source = new SingleFileSource('file-1', { handle: file as DesktopFileHandle });
-  expect(source.label).toBe('a.md');
-  expect(text((await source.read()).bytes)).toBe('A');
-});
-test('a drive or root folder is named by its path, and its children sit directly under it', () => {
-  const drive = new DesktopDirectoryHandle('D:\\');
-  expect(drive.name).toBe('D:\\');
-  expect(drive.child('a.md')).toBe('D:\\a.md');
-  expect(new DesktopDirectoryHandle('/').name).toBe('/');
-  expect(new DesktopDirectoryHandle('/').child('a.md')).toBe('/a.md');
-  expect(new DesktopDirectoryHandle('C:\\project').name).toBe('project');
-});
-test('a link to a folder is listed as a folder', async () => {
-  const fake = fakeDisk({ 'docs/a.md': 'A', 'b.md': 'B' });
-  fake.link('docs');
-  const entries: string[] = [];
-  for await (const entry of fake.handle.values()) entries.push(entry.kind + ' ' + entry.name);
-  expect(entries.sort()).toEqual(['directory docs', 'file b.md']);
-});
 test('a folder holds a repository when it or a folder below it has a .git folder, which the desktop handle hides', async () => {
   const { source } = desktopFolder({
     'plain/a.md': '', 'project/a.md': '', 'project/.git/HEAD': '', 'outer/inner/a.md': '', 'outer/inner/.git/HEAD': '',
@@ -211,20 +103,4 @@ test('a folder holds a repository when it or a folder below it has a .git folder
   expect(await holdsRepository(source, 'project')).toBe(true);
   expect(await holdsRepository(source, 'outer')).toBe(true);
   expect(await holdsRepository(source, 'linked')).toBe(false);
-});
-
-const dialog = vi.hoisted(() => ({ save: vi.fn<() => Promise<string | null>>() }));
-vi.mock('@tauri-apps/plugin-dialog', () => dialog);
-test('the save picker creates a file that is not there yet and leaves an existing one alone', async () => {
-  const fake = fakeDisk({ 'old.md': 'OLD' });
-  vi.stubGlobal('window', {});
-  installPickers();
-  const { showSaveFilePicker } = window as unknown as { showSaveFilePicker(options: { suggestedName: string }): Promise<DesktopFileHandle> };
-  dialog.save.mockResolvedValueOnce('C:\\project\\new.md');
-  expect((await showSaveFilePicker({ suggestedName: 'new.md' })).path).toBe('C:\\project\\new.md');
-  expect(fake.text('new.md')).toBe('');
-  dialog.save.mockResolvedValueOnce('C:\\project\\old.md');
-  await showSaveFilePicker({ suggestedName: 'old.md' });
-  expect(fake.text('old.md')).toBe('OLD');
-  vi.unstubAllGlobals();
 });

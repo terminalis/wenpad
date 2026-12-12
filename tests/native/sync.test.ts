@@ -3,7 +3,6 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { reshow, unsavedFiles } from '../../src/app';
 import type { FolderSource } from '../../src/sources/folder';
 import { addFolder } from '../../src/sources/registry';
-import { DesktopDirectoryHandle } from '../../src/native/files';
 import { repoOfFolder } from '../../src/native/repositories';
 import { committed, useDialogs } from '../../src/native/save';
 import { githubStatus, sync } from '../../src/native/sync';
@@ -23,7 +22,7 @@ beforeEach(async () => {
   useDom();
   vi.mocked(unsavedFiles).mockReturnValue([]);
   vi.mocked(reshow).mockClear();
-  work = await addFolder(new DesktopDirectoryHandle('/work'));
+  work = await addFolder('/work');
   useGitStand();
 });
 

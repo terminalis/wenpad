@@ -36,7 +36,7 @@ Requires Node.js and npm.
     npm run test:browser
     npm run build
 
-`npm run test:browser` starts its own development server and runs the shared app in Chromium and WebKit, the engines the desktop app uses on Windows and Linux, from a test page with stand-in file pickers (`tests/browser/app/`) that only the development server serves.
+`npm run test:browser` starts its own development server and checks the website's pages in Chromium and WebKit.
 
 ### Desktop app
 

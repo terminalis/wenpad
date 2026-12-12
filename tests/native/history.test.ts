@@ -2,7 +2,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { OpenDocument } from '../../src/documents/open-document';
 import { addFolder } from '../../src/sources/registry';
-import { DesktopDirectoryHandle } from '../../src/native/files';
 import type { LogEntry } from '../../src/native/git';
 import { openHistory } from '../../src/native/history';
 import { buttonNamed, openDialog, openDocument, useDom, useGitStand } from './stand-ins';
@@ -17,8 +16,8 @@ const use = { compare: vi.fn(), restore: vi.fn() };
 beforeEach(async () => {
   useDom();
   vi.clearAllMocks();
-  const repository = await addFolder(new DesktopDirectoryHandle('/work'));
-  const plain = await addFolder(new DesktopDirectoryHandle('/plain'));
+  const repository = await addFolder('/work');
+  const plain = await addFolder('/plain');
   doc = openDocument(repository.id, 'notes.md');
   outside = openDocument(plain.id, 'notes.md');
   useGitStand({ log, show });

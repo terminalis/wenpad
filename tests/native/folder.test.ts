@@ -3,7 +3,6 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { reshow } from '../../src/app';
 import type { FolderSource } from '../../src/sources/folder';
 import { addFolder } from '../../src/sources/registry';
-import { DesktopDirectoryHandle } from '../../src/native/files';
 import { offerRepository } from '../../src/native/folder';
 import type { Outcome } from '../../src/native/git';
 import { buttonNamed, folderPanel, openDialog, useDom, useGitHubStand, useGitStand } from './stand-ins';
@@ -18,7 +17,7 @@ beforeEach(async () => {
   calls.length = 0;
   outcome = { kind: 'committed', hooks: false, leftOut: [] };
   vi.mocked(reshow).mockClear();
-  work = await addFolder(new DesktopDirectoryHandle('/work'));
+  work = await addFolder('/work');
   panel = folderPanel();
   useGitStand({
     repositories: async () => [],
