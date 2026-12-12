@@ -9,7 +9,7 @@ mod remote;
 mod repository;
 mod sync;
 #[cfg(test)]
-mod testing;
+pub mod testing;
 
 pub use clone::{check_address, clone, Cloned, Step};
 pub use commit::{commit, Outcome};

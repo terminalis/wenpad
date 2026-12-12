@@ -1,8 +1,11 @@
-// WenPad's desktop app: one window showing the desktop page (src/native/), with Tauri's plugins for
-// file dialogs and file access.
+// WenPad's desktop app: one window showing the desktop page (src/native/), with commands for the writer's
+// files, git and GitHub.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(feature = "e2e")]
+mod e2e;
 mod failure;
+mod files;
 mod git;
 mod github;
 mod webview;
@@ -13,15 +16,21 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeBody, Request, Response};
 use tauri::webview::NewWindowResponse;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+#[cfg(not(feature = "e2e"))]
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_fs::FsExt;
 use tauri_plugin_opener::OpenerExt;
 
 /// Files handed to WenPad that the page hasn't taken yet.
 #[derive(Default)]
 struct Opened(Mutex<Vec<String>>);
+
+/// Held across a write's version check and the write, so two writes to a file can't both pass the check.
+#[derive(Default)]
+struct Writing(Mutex<()>);
 
 /// Set when the writer cancels the clone under way. Each clone has its own flag.
 #[derive(Default)]
@@ -86,6 +95,225 @@ fn in_scope(app: &tauri::AppHandle) -> impl Fn(&Path) -> bool {
 
 fn reach_in(app: &tauri::AppHandle, path: &str) -> Result<PathBuf, String> {
     reach(in_scope(app), path)
+}
+
+/// `path` as given, for something that may not be there yet: its folder must be somewhere the page may reach,
+/// and its last part a name, not `..`, `.` or nothing.
+fn reach_new(allowed: impl Fn(&Path) -> bool, path: &str) -> Result<PathBuf, String> {
+    let name = path
+        .rsplit(std::path::is_separator)
+        .next()
+        .unwrap_or_default();
+    let named = matches!(
+        Path::new(name).components().collect::<Vec<_>>()[..],
+        [std::path::Component::Normal(_)]
+    );
+    if named && reach(allowed, &path[..path.len() - name.len()]).is_ok() {
+        Ok(PathBuf::from(path))
+    } else {
+        Err(refusal(Path::new(path)))
+    }
+}
+
+fn reach_new_in(app: &tauri::AppHandle, path: &str) -> Result<PathBuf, String> {
+    reach_new(in_scope(app), path)
+}
+
+/// A file to write whatever is there: one already there must be reachable itself, as a file opened on its own
+/// is reachable without its folder; a new one goes through its folder.
+fn reach_written(allowed: impl Fn(&Path) -> bool, path: &str) -> Result<PathBuf, String> {
+    if Path::new(path).symlink_metadata().is_ok() {
+        reach(allowed, path)
+    } else {
+        reach_new(allowed, path)
+    }
+}
+
+#[derive(serde::Deserialize)]
+#[cfg_attr(feature = "e2e", allow(dead_code))]
+struct Filter {
+    name: String,
+    extensions: Vec<String>,
+}
+
+#[cfg(not(feature = "e2e"))]
+fn pick_file(app: &tauri::AppHandle) -> Option<PathBuf> {
+    app.dialog().file().blocking_pick_file()?.into_path().ok()
+}
+
+#[cfg(not(feature = "e2e"))]
+fn pick_folder(
+    app: &tauri::AppHandle,
+    title: Option<String>,
+    start: Option<String>,
+) -> Option<PathBuf> {
+    let mut dialog = app.dialog().file();
+    if let Some(title) = title {
+        dialog = dialog.set_title(title);
+    }
+    if let Some(start) = start {
+        dialog = dialog.set_directory(start);
+    }
+    dialog.blocking_pick_folder()?.into_path().ok()
+}
+
+#[cfg(not(feature = "e2e"))]
+fn pick_save_target(app: &tauri::AppHandle, name: String, filters: Vec<Filter>) -> Option<PathBuf> {
+    filters
+        .iter()
+        .fold(app.dialog().file().set_file_name(name), |dialog, filter| {
+            let extensions: Vec<&str> = filter.extensions.iter().map(String::as_str).collect();
+            dialog.add_filter(&filter.name, &extensions)
+        })
+        .blocking_save_file()?
+        .into_path()
+        .ok()
+}
+
+#[cfg(feature = "e2e")]
+fn pick_file(_app: &tauri::AppHandle) -> Option<PathBuf> {
+    e2e::answer()
+}
+
+#[cfg(feature = "e2e")]
+fn pick_folder(
+    _app: &tauri::AppHandle,
+    _title: Option<String>,
+    _start: Option<String>,
+) -> Option<PathBuf> {
+    e2e::answer()
+}
+
+#[cfg(feature = "e2e")]
+fn pick_save_target(
+    _app: &tauri::AppHandle,
+    _name: String,
+    _filters: Vec<Filter>,
+) -> Option<PathBuf> {
+    e2e::answer()
+}
+
+fn shown(path: PathBuf) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+fn failed(error: std::io::Error) -> String {
+    error.to_string()
+}
+
+// The file commands run off the window's thread too: a dialog holds the thread it waits on until the writer answers.
+/// A file picked in the system's dialog, which the page may then read and write.
+#[tauri::command(async)]
+fn files_open_file(app: tauri::AppHandle) -> Option<String> {
+    let file = pick_file(&app)?;
+    let _ = app.fs_scope().allow_file(&file);
+    Some(shown(file))
+}
+
+/// A folder picked in the system's dialog. The page may then reach everything in it, at any depth.
+#[tauri::command(async)]
+fn files_choose_folder(
+    app: tauri::AppHandle,
+    title: Option<String>,
+    start: Option<String>,
+) -> Option<String> {
+    let folder = pick_folder(&app, title, start)?;
+    let _ = app.fs_scope().allow_directory(&folder, true);
+    Some(shown(folder))
+}
+
+/// Where to save, picked in the system's dialog; the file is there, empty if it is new, when this returns.
+#[tauri::command(async)]
+fn files_save_as(
+    app: tauri::AppHandle,
+    name: String,
+    filters: Vec<Filter>,
+) -> Result<Option<String>, String> {
+    let Some(file) = pick_save_target(&app, name, filters) else {
+        return Ok(None);
+    };
+    let _ = app.fs_scope().allow_file(&file);
+    files::prepare_save_target(&file).map_err(failed)?;
+    Ok(Some(shown(file)))
+}
+
+#[tauri::command(async)]
+fn files_read(app: tauri::AppHandle, path: String) -> Result<Response, String> {
+    std::fs::read(reach_in(&app, &path)?)
+        .map(Response::new)
+        .map_err(failed)
+}
+
+/// A header the page sent URI-encoded, as headers carry only ASCII.
+fn header(request: &Request, name: &str) -> Result<Option<String>, String> {
+    request
+        .headers()
+        .get(name)
+        .map(|value| {
+            let value = value.to_str().map_err(|error| error.to_string())?;
+            percent_encoding::percent_decode_str(value)
+                .decode_utf8()
+                .map(String::from)
+                .map_err(|error| error.to_string())
+        })
+        .transpose()
+}
+
+/// Writes the request's bytes to the file at its `path` header, when the file still has the version in its
+/// `expected` header; with no `expected`, creates or replaces the file.
+#[tauri::command(async)]
+fn files_write(
+    app: tauri::AppHandle,
+    writing: tauri::State<Writing>,
+    request: Request,
+) -> Result<files::Written, String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("A write carries the file's bytes.".to_string());
+    };
+    let path = header(&request, "path")?.ok_or("A write names its file.")?;
+    let expected = header(&request, "expected")?;
+    let path = match expected {
+        Some(_) => reach_in(&app, &path)?,
+        None => reach_written(in_scope(&app), &path)?,
+    };
+    let _held = writing.0.lock().unwrap();
+    files::write_if(&path, bytes, expected.as_deref()).map_err(failed)
+}
+
+#[tauri::command(async)]
+fn files_list(app: tauri::AppHandle, path: String) -> Result<Vec<files::Entry>, String> {
+    files::list(&reach_in(&app, &path)?).map_err(failed)
+}
+
+/// What is at `path`, or nothing when nothing is there yet.
+#[tauri::command(async)]
+fn files_kind(app: tauri::AppHandle, path: String) -> Result<Option<files::Kind>, String> {
+    match reach_in(&app, &path) {
+        Ok(path) => Ok(files::kind(&path)),
+        Err(_) => reach_new_in(&app, &path).map(|_| None),
+    }
+}
+
+#[tauri::command(async)]
+fn files_mkdir(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    std::fs::create_dir(reach_new_in(&app, &path)?).map_err(failed)
+}
+
+#[tauri::command(async)]
+fn files_move(app: tauri::AppHandle, from: String, to: String) -> Result<(), String> {
+    std::fs::rename(reach_in(&app, &from)?, reach_new_in(&app, &to)?).map_err(failed)
+}
+
+/// Removes a file, or a folder with everything in it.
+#[tauri::command(async)]
+fn files_remove(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    let path = reach_in(&app, &path)?;
+    if path.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    }
+    .map_err(failed)
 }
 
 /// The repository at `root`, when the page may reach `root` and the repository works on it with all its git
@@ -319,6 +547,7 @@ fn main() {
         .manage(Opened::default())
         .manage(GitHub::default())
         .manage(Cloning::default())
+        .manage(Writing::default())
         // A second launch, such as "Open with" while WenPad runs, hands its files to this window. Opening
         // several files in Explorer starts one launch per file at once.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -343,6 +572,16 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             opened_files,
             set_frame,
+            files_open_file,
+            files_choose_folder,
+            files_save_as,
+            files_read,
+            files_write,
+            files_list,
+            files_kind,
+            files_mkdir,
+            files_move,
+            files_remove,
             git_repositories,
             git_init,
             git_untracked,
@@ -401,7 +640,7 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{reach, Cloning};
+    use super::{reach, reach_new, reach_written, Cloning};
     use std::path::Path;
     use std::sync::atomic::Ordering;
 
@@ -432,6 +671,46 @@ mod tests {
         assert_eq!(refused(&missing), format!("WenPad can't reach {missing}."));
         let outside = format!("{given}/..");
         assert_eq!(refused(&outside), format!("WenPad can't reach {outside}."));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn new_paths_are_reached_through_their_folder() {
+        let folder = std::env::temp_dir().join(format!("wenpad-reach-new-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let real = std::fs::canonicalize(&folder).unwrap();
+        let inside = |path: &Path| path.starts_with(&real);
+        let given = folder.to_str().unwrap();
+        let new = format!("{given}/new.md");
+        assert_eq!(reach_new(inside, &new).unwrap(), Path::new(&new));
+        let refused = |path: &str| reach_new(inside, path).unwrap_err();
+        for path in [
+            format!("{given}/../outside.md"),
+            format!("{given}/.."),
+            format!("{given}/."),
+            format!("{given}/"),
+        ] {
+            assert_eq!(refused(&path), format!("WenPad can't reach {path}."));
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn an_existing_file_in_scope_is_written_without_its_folder_in_scope() {
+        let folder =
+            std::env::temp_dir().join(format!("wenpad-reach-written-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("note.md");
+        std::fs::write(&file, "").unwrap();
+        let real = std::fs::canonicalize(&file).unwrap();
+        let only_the_file = |path: &Path| path == real;
+        let given = file.to_str().unwrap();
+        assert_eq!(reach_written(only_the_file, given).unwrap(), file);
+        let new = format!("{}/new.md", folder.to_str().unwrap());
+        assert_eq!(
+            reach_written(only_the_file, &new).unwrap_err(),
+            format!("WenPad can't reach {new}.")
+        );
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

@@ -4897,6 +4897,7 @@ dependencies = [
  "gtk",
  "keyring",
  "oo7",
+ "percent-encoding",
  "reqwest",
  "serde",
  "serde_json",
