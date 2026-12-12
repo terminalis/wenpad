@@ -339,9 +339,9 @@ async function openRecentFolder(id: string) {
 /** Reads a source file into an open document. A document still open in memory, or a stored draft, is
  * checked against the disk the same way. Returns the document, or the reason it couldn't open. */
 async function load(source: FileSource, path: string): Promise<OpenDocument | string> {
-  let disk: DiskText;
+  let onDisk: DiskText;
   try {
-    disk = await readDisk(source, path);
+    onDisk = await readDisk(source, path);
   } catch (error) {
     const failure = await reason(error, source, path);
     notice(failure);
@@ -351,15 +351,15 @@ async function load(source: FileSource, path: string): Promise<OpenDocument | st
   const record = known ? null : await findDraft(source.id, path);
   if (known || record) {
     const doc = known ?? retain(record!);
-    await reconcile(doc, disk);
+    await reconcile(doc, onDisk);
     return doc;
   }
   const doc = retain({
-    ...newDraft({ source: disk.source, title: basename(path), fileType: fileTypeForName(path) }),
+    ...newDraft({ source: onDisk.source, title: basename(path), fileType: fileTypeForName(path) }),
     identity: { kind: 'source', sourceId: source.id, path },
-    localBaseline: { source: disk.source, revision: 0, version: disk.version },
+    localBaseline: { source: onDisk.source, revision: 0, version: onDisk.version },
   });
-  await recordVersion(versionKey(source.id, path), 'opened', disk.source, disk.version);
+  await recordVersion(versionKey(source.id, path), 'opened', onDisk.source, onDisk.version);
   return doc;
 }
 /** The single entry for opening a source file. Returns an error reason for the folder panel, or null. */

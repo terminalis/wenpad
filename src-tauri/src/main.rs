@@ -342,10 +342,27 @@ fn open_path(_app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Opens the file in the system's app for it.
+/// Whether `path` names an image of a type the page shows: the only files handed to the system's app.
+fn image(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            ["png", "jpg", "jpeg", "gif", "svg", "webp", "avif"]
+                .contains(&extension.to_ascii_lowercase().as_str())
+        })
+}
+
+/// Opens the image in the system's app for it.
 #[tauri::command(async)]
 fn files_open_externally(app: tauri::AppHandle, path: String) -> Result<(), String> {
-    open_path(&app, &reach_in(&app, &path)?)
+    let path = reach_in(&app, &path)?;
+    if !image(&path) {
+        return Err(
+            "WenPad opens only PNG, JPEG, GIF, SVG, WebP and AVIF images in another app."
+                .to_string(),
+        );
+    }
+    open_path(&app, &path)
 }
 
 #[tauri::command(async)]
@@ -682,6 +699,8 @@ fn main() {
         .setup(|app| {
             // The files WenPad was started with.
             hand_over(app.handle(), std::env::args());
+            #[cfg(feature = "e2e")]
+            e2e::isolate_git();
             let data = data_dir(app)?;
             app.manage(State::new(data.clone()));
             let (links, popups) = (app.handle().clone(), app.handle().clone());
@@ -722,9 +741,29 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{reach, reach_new, reach_written, Cloning};
+    use super::{image, reach, reach_new, reach_written, Cloning};
     use std::path::Path;
     use std::sync::atomic::Ordering;
+
+    #[test]
+    fn only_images_are_handed_to_the_system() {
+        for path in [
+            "a.png", "b.JPG", "c.jpeg", "d.gif", "e.Svg", "f.webp", "g.avif",
+        ] {
+            assert!(image(Path::new(path)), "{path}");
+        }
+        for path in [
+            "a.exe",
+            "b.bat",
+            "c.lnk",
+            "d.desktop",
+            "e.bmp",
+            "png",
+            "f.png.exe",
+        ] {
+            assert!(!image(Path::new(path)), "{path}");
+        }
+    }
 
     #[test]
     fn a_second_clone_leaves_the_first_cancelled() {

@@ -6,7 +6,7 @@ import { openComparison, openResources } from '../../src/ui/tools-dialogs';
 import { memoryDisk } from '../disk-stand-in';
 import { useDom } from '../native/stand-ins';
 
-test('Open on a folder image hands its file to the system, not a blob: page', () => {
+test('Open on a folder image hands its file to the system, not a blob: page, and can be used again', async () => {
   useDom();
   const stand = memoryDisk({ 'img/a.png': 'png' }), root = 'C:\\project';
   const controller = { getFileType: () => 'markdown' } as WenPadController;
@@ -15,8 +15,25 @@ test('Open on a folder image hands its file to the system, not a blob: page', ()
   });
   const dialog = document.body;
   expect(dialog.querySelector('a[href^="blob:"]')).toBeNull();
-  [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Open')!.click();
+  const open = [...dialog.querySelectorAll('button')].find(button => button.textContent === 'Open')!;
+  open.click();
   expect(stand.disk.openExternally).toHaveBeenCalledWith(diskJoin(root, 'img/a.png'));
+  await vi.waitFor(() => expect(open.disabled).toBe(false));
+});
+
+test('An image of a type the system is not handed shows the refusal, and never opens as text', async () => {
+  useDom();
+  const stand = memoryDisk({ 'img/a.bmp': 'bmp' }), root = 'C:\\project', opened: string[] = [];
+  const refusal = 'WenPad opens only PNG, JPEG, GIF, SVG, WebP and AVIF images in another app.';
+  vi.mocked(stand.disk.openExternally).mockRejectedValueOnce(refusal);
+  const controller = { getFileType: () => 'markdown' } as WenPadController;
+  openResources(controller, '![a](img/a.bmp)', {
+    resolve: url => url, open: async path => { opened.push(path); return null; }, file: url => diskJoin(root, url),
+  });
+  [...document.body.querySelectorAll('button')].find(button => button.textContent === 'Open')!.click();
+  expect(stand.disk.openExternally).toHaveBeenCalledWith(diskJoin(root, 'img/a.bmp'));
+  await vi.waitFor(() => expect(document.body.querySelector('.resource-note')?.textContent).toBe(refusal));
+  expect(opened).toEqual([]);
 });
 
 test('Open on a folder document still opens it in WenPad', async () => {

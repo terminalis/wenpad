@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 use serde_json::Value;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -131,7 +131,9 @@ impl State {
                 Some(value) => {
                     std::fs::create_dir_all(path.parent().unwrap())?;
                     let temporary = path.with_extension("tmp");
-                    std::fs::write(&temporary, serde_json::to_vec(value)?)?;
+                    let mut file = std::fs::File::create(&temporary)?;
+                    file.write_all(&serde_json::to_vec(value)?)?;
+                    file.sync_all()?;
                     std::fs::rename(&temporary, &path)?;
                 }
                 None => match std::fs::remove_file(&path) {

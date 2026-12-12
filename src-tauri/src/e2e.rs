@@ -9,6 +9,21 @@ pub fn data_dir() -> PathBuf {
         .expect("WENPAD_E2E_DATA must name the test data folder")
 }
 
+/// Points git's machine-wide and user-wide settings at the test data folder, so the runner's own, such as signing
+/// every commit, don't reach the app.
+pub fn isolate_git() {
+    let data = data_dir();
+    for level in [
+        git2::ConfigLevel::System,
+        git2::ConfigLevel::XDG,
+        git2::ConfigLevel::Global,
+        git2::ConfigLevel::ProgramData,
+    ] {
+        unsafe { git2::opts::set_search_path(level, data.as_path()) }
+            .expect("git's settings must be able to point at the test data folder");
+    }
+}
+
 /// The next file dialog's answer: the first of the paths the test queued in `dialogs.json`, which keeps the rest.
 /// No file, no paths left or `null` is the dialog cancelled.
 pub fn answer() -> Option<PathBuf> {

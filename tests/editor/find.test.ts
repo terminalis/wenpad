@@ -86,7 +86,7 @@ describe('regular expression requests', () => {
     expect(text).toEqual(snapshot('unchanged text'));
   });
 
-  it('a result for an older revision or another document is dropped', async () => {
+  it('a superseded or invalidated request resolves null', async () => {
     const requests = new FindRequests();
     const older = requests.search(snapshot('aaa!'), 'a', false, true);
     const newer = requests.search(snapshot('revised', 1), 'e', false, true);

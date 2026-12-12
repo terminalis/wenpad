@@ -120,12 +120,15 @@ export function openResources(controller: WenPadController, source: string, fold
       else {
         const path = folder.resolve(url), file = folder.file(url);
         if (path === null || file === null) note('Target is outside this folder.');
-        // An image opens in the system's app for it, so a script inside an SVG never runs as WenPad; a
-        // relative link opens its file in WenPad.
-        else if (imageType(path)) {
+        // An image, by its syntax or its file type, opens in the system's app for it, so a script inside an SVG
+        // never runs as WenPad; a relative link opens its file in WenPad.
+        else if (kind === 'image' || imageType(path)) {
           const open = button('Open', async () => {
             open.disabled = true;
-            try { await disk.openExternally(file); } catch (failure) {
+            try {
+              await disk.openExternally(file);
+              open.disabled = false;
+            } catch (failure) {
               open.remove();
               note(String(failure));
               actions.querySelector('button')?.focus();

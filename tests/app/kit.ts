@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { $, browser, expect } from '@wdio/globals';
@@ -10,9 +9,10 @@ import { app, service } from './wdio.conf';
 /** The folder the app keeps its state in and reads its dialog answers from. */
 export const data = process.env.WENPAD_E2E_DATA!;
 
-/** A new folder with these files in it, by path within the folder: text, or bytes. */
+/** A new folder with these files in it, by path within the folder: text, or bytes. It is made in the test data
+ * folder, which goes when the run ends. */
 export async function folder(files: Record<string, string | number[]>) {
-  const root = mkdtempSync(join(tmpdir(), 'wenpad-folder-'));
+  const root = mkdtempSync(join(data, 'folder-'));
   for (const [path, content] of Object.entries(files)) {
     const file = join(root, path);
     mkdirSync(dirname(file), { recursive: true });
@@ -32,9 +32,13 @@ export async function repository(files: Record<string, string | number[]>) {
   return root;
 }
 
-/** Runs git in a folder and returns what it prints. */
+/** Runs git in a folder and returns what it prints. git's user-wide settings are the app's, in the test data folder,
+ * and the machine's are left out, so the runner's own, such as signing every commit, don't reach the tests. */
 export const git = (root: string, ...args: string[]) =>
-  execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+  execFileSync('git', args, {
+    cwd: root, encoding: 'utf8', stdio: 'pipe',
+    env: { ...process.env, GIT_CONFIG_GLOBAL: join(data, '.gitconfig'), GIT_CONFIG_NOSYSTEM: '1' },
+  });
 
 /** Answers the next file dialogs in turn: a path picks it, null cancels. */
 export function offer(...answers: (string | null)[]) {
@@ -122,13 +126,17 @@ const powershell = (script: string) => execFileSync('powershell',
     `$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Windows.Forms; ${script}`],
   { encoding: 'utf8' });
 const formatted = 'The clipboard holds formatted content; copy plain text or clear it before running the Paste test.';
+const notUtf8 = 'The clipboard holds text that is not offered as UTF-8; copy other text or clear it before running the '
+  + 'Paste test.';
+// The formats that keep what the test writes out of Windows' clipboard history and off its cloud clipboard.
+const unrecorded = "'CanIncludeInClipboardHistory', 'CanUploadToCloudClipboard'";
 
 /** The text on the system clipboard; '' when it is empty. Anything besides plain text is refused before the test
  * writes, as only plain text can be put back. */
 function readClipboard() {
   if (process.platform === 'win32')
     return Buffer.from(powershell('$clipboard = [Windows.Forms.Clipboard]::GetDataObject(); '
-      + "$plain = 'UnicodeText', 'Text', 'OEMText', 'Locale', 'System.String'; "
+      + `$plain = 'UnicodeText', 'Text', 'OEMText', 'Locale', 'System.String', ${unrecorded}; `
       + 'if ($clipboard -and ($clipboard.GetFormats() | Where-Object { $plain -notcontains $_ })) '
       + `{ throw '${formatted}' } `
       + 'if ([Windows.Forms.Clipboard]::ContainsText()) { '
@@ -145,7 +153,9 @@ function readClipboard() {
   }
   const plain = ['TARGETS', 'TIMESTAMP', 'MULTIPLE', 'SAVE_TARGETS', 'UTF8_STRING', 'STRING', 'TEXT', 'COMPOUND_TEXT'];
   if (targets.some(target => !plain.includes(target) && !target.startsWith('text/plain'))) throw new Error(formatted);
-  return targets.length ? xclip(targets.includes('UTF8_STRING') ? 'UTF8_STRING' : 'STRING') : '';
+  if (!targets.length) return '';
+  if (!targets.includes('UTF8_STRING')) throw new Error(notUtf8);
+  return xclip('UTF8_STRING');
 }
 
 /** Puts text on the system clipboard; '' empties it. */
@@ -153,7 +163,10 @@ function writeClipboard(text: string) {
   if (process.platform === 'win32')
     powershell('$text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('
       + `'${Buffer.from(text).toString('base64')}')); `
-      + 'if ($text) { [Windows.Forms.Clipboard]::SetText($text) } else { [Windows.Forms.Clipboard]::Clear() }');
+      + 'if ($text) { $data = New-Object Windows.Forms.DataObject; $data.SetText($text); '
+      + `foreach ($format in ${unrecorded}) `
+      + '{ $data.SetData($format, [IO.MemoryStream]::new([BitConverter]::GetBytes([UInt32]0))) } '
+      + '[Windows.Forms.Clipboard]::SetDataObject($data, $true) } else { [Windows.Forms.Clipboard]::Clear() }');
   // xclip stays behind to serve the clipboard, holding open any output it was given.
   else execFileSync('xclip', ['-selection', 'clipboard'], { input: text, stdio: ['pipe', 'ignore', 'ignore'] });
 }

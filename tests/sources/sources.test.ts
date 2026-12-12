@@ -94,7 +94,7 @@ test('deletes a file, or a folder and everything in it', async () => {
   expect(kind('docs')).toBeUndefined();
   expect(await source.list('')).toEqual([]);
 });
-test('a folder holds a repository when it or a folder below it has a .git folder, which the desktop handle hides', async () => {
+test('a folder holds a repository when it or a folder below it has a .git folder, and not for a .git file', async () => {
   const { source } = desktopFolder({
     'plain/a.md': '', 'project/a.md': '', 'project/.git/HEAD': '', 'outer/inner/a.md': '', 'outer/inner/.git/HEAD': '',
     'linked/a.md': '', 'linked/.git': 'gitdir: elsewhere',

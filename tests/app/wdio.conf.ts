@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,4 +31,7 @@ export const config: WebdriverIO.Config = {
   logLevel: 'warn',
   // Commands go to the app's one window, not to a window the service finds by the page's title.
   beforeSuite: async () => { await browser.tauri.switchWindow('main'); },
+  // The data folder, with the webview's profile and the folders the tests made, goes when the run ends, once the
+  // webview has let go of its profile.
+  onComplete: () => { rmSync(process.env.WENPAD_E2E_DATA!, { recursive: true, force: true, maxRetries: 10 }); },
 };

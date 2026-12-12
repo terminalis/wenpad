@@ -1,4 +1,5 @@
 {
+  "identifier": "test.wenpad",
   "build": { "beforeBuildCommand": "npm run build:e2e", "frontendDist": "../dist-e2e" },
   "app": {
     "withGlobalTauri": true,

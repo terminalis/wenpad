@@ -3,8 +3,8 @@ import { useDisk, type Disk } from '../src/sources/disk';
 import { blobVersion } from '../src/sources/version';
 
 /** A pretend disk holding `files` under `root`, installed as the disk. Windows separators show they're kept. Like
- * the Rust side, it rejects with a message string, lists a link to a folder as a folder, and skips `.git`; its
- * dialogs answer with what `offer` gave them, in turn, and cancel once those run out. */
+ * the Rust side, it rejects with a message string and skips `.git`; its dialogs answer with what `offer` gave them,
+ * in turn, and cancel once those run out. */
 export function memoryDisk(files: Record<string, string>, root = 'C:\\project') {
   const separator = root.includes('\\') ? '\\' : '/';
   const nodes = new Map<string, Uint8Array | 'directory'>([[root, 'directory']]), answers: (string | null)[] = [];
