@@ -8,6 +8,8 @@ import { blobVersion } from '../src/sources/version';
 export function memoryDisk(files: Record<string, string>, root = 'C:\\project') {
   const separator = root.includes('\\') ? '\\' : '/';
   const nodes = new Map<string, Uint8Array | 'directory'>([[root, 'directory']]), answers: (string | null)[] = [];
+  // Not `instanceof Uint8Array`: under jsdom, encoded text comes from another realm's Uint8Array.
+  const isFile = (node: Uint8Array | 'directory' | undefined): node is Uint8Array => node !== undefined && node !== 'directory';
   const at = (path: string) => [root, ...path.split('/')].join(separator);
   const parent = (path: string) => path.slice(0, path.lastIndexOf(separator));
   const put = (path: string, text: string) => {
@@ -27,11 +29,11 @@ export function memoryDisk(files: Record<string, string>, root = 'C:\\project') 
       if (path && !nodes.has(path)) nodes.set(path, new Uint8Array());
       return path;
     }),
-    read: async path => { const node = nodes.get(path); return node instanceof Uint8Array ? node : refused(path); },
+    read: async path => { const node = nodes.get(path); return isFile(node) ? node : refused(path); },
     write: async (path, bytes, expected) => {
       if (expected !== null) {
         const node = nodes.get(path);
-        if (!(node instanceof Uint8Array)) return refused(path);
+        if (!isFile(node)) return refused(path);
         const version = await blobVersion(node);
         if (version !== expected) return { kind: 'conflict', version };
       } else if (nodes.get(parent(path)) !== 'directory') return refused(path);
@@ -62,7 +64,7 @@ export function memoryDisk(files: Record<string, string>, root = 'C:\\project') 
     openExternally: vi.fn(async () => {}),
   };
   useDisk(disk);
-  const text = (path: string) => { const node = nodes.get(at(path)); return node instanceof Uint8Array ? new TextDecoder().decode(node) : undefined; };
+  const text = (path: string) => { const node = nodes.get(at(path)); return isFile(node) ? new TextDecoder().decode(node) : undefined; };
   const kind = (path: string) => { const node = nodes.get(at(path)); return node === undefined ? undefined : node === 'directory' ? 'directory' as const : 'file' as const; };
   return { disk, put, text, kind, offer: (...given: (string | null)[]) => { answers.push(...given); } };
 }

@@ -1,7 +1,11 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { unzipSync } from 'fflate';
 import {
+  deleteDraftsAt,
   DraftAutosave,
+  exportDraftsArchive,
   importDrafts,
+  readBackup,
   saveDraft,
   type DraftWrite,
   type DraftRecord,
@@ -166,4 +170,31 @@ test('importDrafts never replaces a draft already on this device', async () => {
   expect(await importDrafts(backup)).toEqual({ restored: 1, kept: 1 });
   expect(rows('documents').get('a')).toEqual(mine);
   expect(rows('documents').get('b')).toEqual(record('b', 1));
+});
+const at = (id: string, sourceId: string, path: string): DraftRecord =>
+  ({ ...record(id, 1), identity: { kind: 'source', sourceId, path } });
+test('deleteDraftsAt removes the drafts at and under a path, not a sibling with the same prefix', async () => {
+  const { rows } = memoryStore();
+  const drafts = [at('file', 'f', 'notes'), at('inside', 'f', 'notes/a.md'), at('deeper', 'f', 'notes/sub/b.md'),
+    at('sibling', 'f', 'notes2/c.md'), at('elsewhere', 'g', 'notes/a.md'), record('local', 1)];
+  for (const draft of drafts) rows('documents').set(draft.id, draft);
+  await deleteDraftsAt('f', 'notes');
+  expect([...rows('documents').keys()].sort()).toEqual(['elsewhere', 'local', 'sibling']);
+});
+test('a drafts backup restores every draft into an empty store', async () => {
+  const { rows } = memoryStore(), drafts = [record('a', 3), { ...record('b', 1), title: 'b.md' }, at('c', 'f', 'notes/c.md')];
+  for (const draft of drafts) rows('documents').set(draft.id, draft);
+  const archive = await exportDraftsArchive();
+  const fresh = memoryStore();
+  expect(await importDrafts(await readBackup(new Blob([archive as BlobPart])))).toEqual({ restored: 3, kept: 0 });
+  expect(Object.fromEntries(fresh.rows('documents'))).toEqual(Object.fromEntries(drafts.map(d => [d.id, d])));
+});
+test('backup entries with the same path are numbered', async () => {
+  const { rows } = memoryStore();
+  for (const [id, title] of [['one', 'a.md'], ['two', 'a.md'], ['three', 'A.md']])
+    rows('documents').set(id, { ...record(id, 1), title });
+  const files = unzipSync(await exportDraftsArchive());
+  const text = (name: string) => new TextDecoder().decode(files[name]);
+  expect(Object.keys(files).sort()).toEqual(['A (3).md', 'a (2).md', 'a.md', 'wenpad-drafts.json']);
+  expect([text('a.md'), text('a (2).md'), text('A (3).md')]).toEqual(['one', 'two', 'three']);
 });
