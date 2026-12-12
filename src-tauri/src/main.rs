@@ -8,10 +8,12 @@ mod failure;
 mod files;
 mod git;
 mod github;
+mod state;
 mod webview;
 
 use failure::{message, Failure};
 use github::GitHub;
+use state::{Change, Expect, State, Store};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -325,6 +327,30 @@ fn files_open_externally(app: tauri::AppHandle, path: String) -> Result<(), Stri
         .map_err(|error| error.to_string())
 }
 
+#[tauri::command(async)]
+fn state_get(
+    state: tauri::State<State>,
+    store: Store,
+    key: String,
+) -> Result<Option<serde_json::Value>, String> {
+    state.get(store, &key).map_err(failed)
+}
+
+#[tauri::command(async)]
+fn state_all(state: tauri::State<State>, store: Store) -> Result<Vec<serde_json::Value>, String> {
+    state.all(store).map_err(failed)
+}
+
+/// Applies the changes together, unless the row `expect` names no longer holds the value it expects; false then.
+#[tauri::command(async)]
+fn state_change(
+    state: tauri::State<State>,
+    changes: Vec<Change>,
+    expect: Option<Expect>,
+) -> Result<bool, String> {
+    state.change(&changes, expect.as_ref()).map_err(failed)
+}
+
 /// The repository at `root`, when the page may reach `root` and the repository works on it with all its git
 /// data where the page may reach.
 fn repository_in(app: &tauri::AppHandle, root: &str) -> Result<git2::Repository, String> {
@@ -551,8 +577,18 @@ fn own(url: &tauri::Url) -> bool {
         || (cfg!(dev) && url.host_str() == Some("127.0.0.1"))
 }
 
+#[cfg(not(feature = "e2e"))]
+fn data_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
+    app.path().app_data_dir()
+}
+
+#[cfg(feature = "e2e")]
+fn data_dir(_app: &tauri::App) -> tauri::Result<PathBuf> {
+    Ok(e2e::data_dir())
+}
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(Opened::default())
         .manage(GitHub::default())
         .manage(Cloning::default())
@@ -569,9 +605,11 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
-        // Keeps access to picked files and folders after a restart; after the file plugin.
-        .plugin(tauri_plugin_persisted_scope::init())
+        .plugin(tauri_plugin_fs::init());
+    // Keeps access to picked files and folders after a restart; after the file plugin.
+    #[cfg(not(feature = "e2e"))]
+    let builder = builder.plugin(tauri_plugin_persisted_scope::init());
+    builder
         // Links are opened by the window's own handlers below.
         .plugin(
             tauri_plugin_opener::Builder::new()
@@ -592,6 +630,9 @@ fn main() {
             files_move,
             files_remove,
             files_open_externally,
+            state_get,
+            state_all,
+            state_change,
             git_repositories,
             git_init,
             git_untracked,
@@ -616,8 +657,10 @@ fn main() {
         .setup(|app| {
             // The files WenPad was started with.
             hand_over(app.handle(), std::env::args());
+            let data = data_dir(app)?;
+            app.manage(State::new(data.clone()));
             let (links, popups) = (app.handle().clone(), app.handle().clone());
-            let window = WebviewWindowBuilder::new(
+            let builder = WebviewWindowBuilder::new(
                 app,
                 "main",
                 WebviewUrl::App("src/native/index.html".into()),
@@ -627,6 +670,8 @@ fn main() {
             .min_inner_size(360.0, 480.0)
             // Edit › Paste reads the clipboard, as the browser lets it.
             .enable_clipboard_access()
+            // The saved theme is there before the page paints.
+            .initialization_script(state::theme_script(&data))
             // Tauri's own file-drop handling stops text being dragged within the editor on Windows.
             .disable_drag_drop_handler()
             // Links open in the browser or mail app; only WenPad's own pages load in the window.
@@ -639,8 +684,10 @@ fn main() {
             .on_new_window(move |url, _| {
                 let _ = popups.opener().open_url(url.as_str(), None::<&str>);
                 NewWindowResponse::Deny
-            })
-            .build()?;
+            });
+            #[cfg(feature = "e2e")]
+            let builder = builder.data_directory(data.join("webview"));
+            let window = builder.build()?;
             webview::configure(&window);
             Ok(())
         })
