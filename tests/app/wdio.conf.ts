@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { TauriCapabilities } from '@wdio/tauri-service';
+import type { TauriCapabilities, TauriServiceGlobalOptions } from '@wdio/tauri-service';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -10,7 +10,9 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // load this file again and keep the folder the launcher made, which the app was started with.
 process.env.WENPAD_E2E_DATA ??= mkdtempSync(join(tmpdir(), 'wenpad-e2e-'));
 
-const app: TauriCapabilities = {
+export const service: TauriServiceGlobalOptions = { driverProvider: 'embedded' };
+
+export const app: TauriCapabilities = {
   browserName: 'tauri',
   'tauri:options': {
     application: join(root, 'src-tauri', 'target', 'debug', process.platform === 'win32' ? 'wenpad.exe' : 'wenpad'),
@@ -22,7 +24,7 @@ export const config: WebdriverIO.Config = {
   specs: ['./**/*.e2e.ts'],
   maxInstances: 1,
   capabilities: [app],
-  services: [['@wdio/tauri-service', { driverProvider: 'embedded' }]],
+  services: [['@wdio/tauri-service', service]],
   framework: 'mocha',
   reporters: ['spec'],
   mochaOpts: { ui: 'bdd', timeout: 60000 },

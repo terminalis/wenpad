@@ -1,7 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { $, browser, expect } from '@wdio/globals';
+import { launcher } from '@wdio/tauri-service';
+import { app, service } from './wdio.conf';
 
 /** The folder the app keeps its state in and reads its dialog answers from. */
 export const data = process.env.WENPAD_E2E_DATA!;
@@ -17,6 +21,21 @@ export async function folder(files: Record<string, string | number[]>) {
   return root;
 }
 
+/** A new folder with these files committed in a git repository, through the system's git. */
+export async function repository(files: Record<string, string | number[]>) {
+  const root = await folder(files);
+  git(root, 'init');
+  git(root, 'config', 'user.name', 'WenPad Tests');
+  git(root, 'config', 'user.email', 'tests@wenpad.invalid');
+  git(root, 'add', '-A');
+  git(root, 'commit', '-m', 'Initial commit');
+  return root;
+}
+
+/** Runs git in a folder and returns what it prints. */
+export const git = (root: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' });
+
 /** Answers the next file dialogs in turn: a path picks it, null cancels. */
 export function offer(...answers: (string | null)[]) {
   writeFileSync(join(data, 'dialogs.json'), JSON.stringify(answers));
@@ -31,15 +50,18 @@ export async function reset() {
   rmSync(join(data, 'dialogs.json'), { force: true });
   await browser.refresh();
   await ready();
-  await browser.execute(() => {
-    const errors: string[] = [];
-    (window as any).pageErrors = errors;
-    addEventListener('error', event => errors.push(event.message));
-    addEventListener('unhandledrejection', event => errors.push(String(event.reason?.message ?? event.reason)));
-  });
+  await collectErrors();
 }
 
-/** Uncaught errors and unhandled rejections in the page since reset(); expect none at the end of a test. */
+const collectErrors = () => browser.execute(() => {
+  const errors: string[] = [];
+  (window as any).pageErrors = errors;
+  addEventListener('error', event => errors.push(event.message));
+  addEventListener('unhandledrejection', event => errors.push(String(event.reason?.message ?? event.reason)));
+});
+
+/** Uncaught errors and unhandled rejections in the page since reset() or restart(); expect none at the end of a
+ * test. */
 export const pageErrors = () => browser.execute(() => (window as any).pageErrors as string[]);
 
 const ready = () => browser.waitUntil(
@@ -47,6 +69,41 @@ const ready = () => browser.waitUntil(
   { timeoutMsg: '#app never became interactive' });
 
 export const onDisk = (path: string) => readFileSync(path, 'utf8');
+
+let relaunched: launcher | undefined, restarting: (() => Promise<void>) | undefined, overwritten = false;
+/** Quits the app by closing its window, as a person does, and starts it again with the same state folder.
+ * The test's session ends first and a second session closes the window, so no session is left in the app that quit;
+ * the next session starts in the new app. When the test's last session ends, the new app stops, and the runner starts
+ * its own again for the next spec. */
+export async function restart() {
+  const server = `http://${browser.options.hostname}:${browser.options.port}`;
+  const second = await fetch(`${server}/session`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ capabilities: {} }),
+  }).then(response => response.json()).then(({ value }) => value.sessionId as string);
+  restarting = async () => {
+    await fetch(`${server}/session/${second}/window`, { method: 'DELETE' });
+    while (await fetch(`${server}/status`).then(() => true, () => false)) await setTimeout(100);
+    const capabilities = structuredClone(app);
+    relaunched = new launcher(service, capabilities, {});
+    await relaunched.onPrepare({}, [capabilities]);
+  };
+  if (!overwritten) {
+    overwritten = true;
+    (browser.overwriteCommand as (name: string, run: (end: (...args: unknown[]) => Promise<unknown>,
+      ...args: unknown[]) => Promise<unknown>) => void)('deleteSession', async (end, ...args) => {
+      await end(...args);
+      const run = restarting;
+      restarting = undefined;
+      if (run) return run();
+      await relaunched?.onComplete();
+      relaunched = undefined;
+    });
+  }
+  await browser.reloadSession();
+  await browser.tauri.switchWindow('main');
+  await ready();
+  await collectErrors();
+}
 
 /** Every row of one of the app's state stores. */
 export async function rows<T>(store: string): Promise<T[]> {
@@ -69,18 +126,17 @@ export async function home() {
   await expect($(named('Open file'))).toBeEnabled();
 }
 
-/** Opens a new folder with these files through Home's Open folder, and returns its path. */
-export async function openFolder(files: Record<string, string | number[]>) {
-  const root = await folder(files);
+/** Opens a folder through Home's Open folder, and returns its path. */
+export async function openFolder(root: string) {
   offer(root);
   await home();
   await $(named('Open folder')).click();
   return root;
 }
 
-/** Opens a new file with this text through Home's Open file, and returns its path. */
-export async function openFile(name: string, text: string) {
-  const path = join(await folder({ [name]: text }), name);
+/** Opens a new file with this text or these bytes through Home's Open file, and returns its path. */
+export async function openFile(name: string, content: string | number[]) {
+  const path = join(await folder({ [name]: content }), name);
   offer(path);
   await home();
   await $(named('Open file')).click();
