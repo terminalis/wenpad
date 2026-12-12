@@ -1,4 +1,4 @@
-id: io.github.terminalis.WenPad
+id: com.wenpad.wenpad
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
@@ -38,12 +38,12 @@ modules:
       - cargo --offline fetch --manifest-path src-tauri/Cargo.toml --verbose
       - cargo --offline build --release --locked --manifest-path src-tauri/Cargo.toml
       - install -Dm755 src-tauri/target/release/wenpad /app/bin/wenpad
-      - install -Dm644 flatpak/io.github.terminalis.WenPad.desktop /app/share/applications/io.github.terminalis.WenPad.desktop
-      - install -Dm644 flatpak/io.github.terminalis.WenPad.metainfo.xml /app/share/metainfo/io.github.terminalis.WenPad.metainfo.xml
-      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/io.github.terminalis.WenPad.png
-      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.terminalis.WenPad.png
-      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256/apps/io.github.terminalis.WenPad.png
-      - install -Dm644 src-tauri/icons/icon.png /app/share/icons/hicolor/512x512/apps/io.github.terminalis.WenPad.png
+      - install -Dm644 flatpak/com.wenpad.wenpad.desktop /app/share/applications/com.wenpad.wenpad.desktop
+      - install -Dm644 flatpak/com.wenpad.wenpad.metainfo.xml /app/share/metainfo/com.wenpad.wenpad.metainfo.xml
+      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/com.wenpad.wenpad.png
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/com.wenpad.wenpad.png
+      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256/apps/com.wenpad.wenpad.png
+      - install -Dm644 src-tauri/icons/icon.png /app/share/icons/hicolor/512x512/apps/com.wenpad.wenpad.png
     sources:
       # This checkout.
       - type: dir

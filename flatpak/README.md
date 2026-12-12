@@ -1,6 +1,6 @@
 # Flatpak
 
-`io.github.terminalis.WenPad.yml` builds WenPad as a Flatpak on the GNOME runtime. The app gets a Wayland window
+`com.wenpad.wenpad.yml` builds WenPad as a Flatpak on the GNOME runtime. The app gets a Wayland window
 (X11 as a fallback), the GPU and the network, for images in documents; no filesystem access, no extra D-Bus names.
 Files come and go through the desktop portals.
 
@@ -26,8 +26,8 @@ flatpak install --user -y flathub org.flatpak.Builder
 From the repository root:
 
 ```sh
-flatpak run --command=flathub-build org.flatpak.Builder --install flatpak/io.github.terminalis.WenPad.yml
-flatpak run io.github.terminalis.WenPad
+flatpak run --command=flathub-build org.flatpak.Builder --install flatpak/com.wenpad.wenpad.yml
+flatpak run com.wenpad.wenpad
 ```
 
 `flathub-build` builds the way Flathub does, into `builddir/` and the OSTree repo `repo/`, with its cache in
@@ -35,14 +35,14 @@ flatpak run io.github.terminalis.WenPad
 like the one on GitHub Releases:
 
 ```sh
-flatpak build-bundle repo WenPad.flatpak io.github.terminalis.WenPad \
+flatpak build-bundle repo WenPad.flatpak com.wenpad.wenpad \
   --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
 ```
 
 ## Lint
 
 ```sh
-flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest flatpak/io.github.terminalis.WenPad.yml
+flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest flatpak/com.wenpad.wenpad.yml
 flatpak run --command=flatpak-builder-lint org.flatpak.Builder --exceptions --user-exceptions flatpak/lint-exceptions.json repo repo
 ```
 

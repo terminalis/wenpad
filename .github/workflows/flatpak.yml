@@ -57,16 +57,16 @@ jobs:
         run: bash tools/flatpak-node-sources.sh
 
       - name: Lint the manifest
-        run: flatpak-builder-lint manifest flatpak/io.github.terminalis.WenPad.yml
+        run: flatpak-builder-lint manifest flatpak/com.wenpad.wenpad.yml
 
       - name: Build the bundle
         uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          manifest-path: flatpak/io.github.terminalis.WenPad.yml
+          manifest-path: flatpak/com.wenpad.wenpad.yml
           bundle: WenPad_${{ steps.read.outputs.version }}_x86_64.flatpak
           artifact-name: wenpad-flatpak-x86_64
           build-dir: builddir
-          cache-key: flatpak-builder-${{ hashFiles('flatpak/io.github.terminalis.WenPad.yml', 'src-tauri/Cargo.lock', 'package-lock.json') }}
+          cache-key: flatpak-builder-${{ hashFiles('flatpak/com.wenpad.wenpad.yml', 'src-tauri/Cargo.lock', 'package-lock.json') }}
 
       # flatpak-builder runs appstreamcli compose without its report, which names each screenshot
       # left out of the catalogue and why.
@@ -74,8 +74,8 @@ jobs:
         continue-on-error: true
         run: |
           appstreamcli --version
-          appstreamcli compose --print-report full --no-color --prefix=/ --origin=io.github.terminalis.WenPad \
-            --components=io.github.terminalis.WenPad,io.github.terminalis.WenPad.desktop \
+          appstreamcli compose --print-report full --no-color --prefix=/ --origin=com.wenpad.wenpad \
+            --components=com.wenpad.wenpad,com.wenpad.wenpad.desktop \
             --result-root=/tmp/compose builddir/files
 
       - name: Lint the build
