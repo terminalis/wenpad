@@ -355,53 +355,30 @@ impl GitHub {
     }
 }
 
-/// The token in Credential Manager, as a generic credential whose user name is the account's login.
-#[cfg(windows)]
+/// The token in Credential Manager on Windows and the Keychain on macOS.
+#[cfg(not(target_os = "linux"))]
 mod store {
     use super::Signed;
-    use windows::core::{w, PCWSTR, PWSTR};
-    use windows::Win32::Security::Credentials::{
-        CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE,
-        CRED_TYPE_GENERIC,
-    };
+    use keyring::v1::Entry;
 
-    const TARGET: PCWSTR = w!("WenPad/github.com");
-
-    pub async fn load() -> Option<Signed> {
-        let mut credential: *mut CREDENTIALW = std::ptr::null_mut();
-        unsafe {
-            CredReadW(TARGET, CRED_TYPE_GENERIC, None, &mut credential).ok()?;
-            let (data, size) = (
-                (*credential).CredentialBlob,
-                (*credential).CredentialBlobSize,
-            );
-            // A credential of that name with no blob, as another tool may write, keeps nothing.
-            let blob =
-                (!data.is_null()).then(|| std::slice::from_raw_parts(data, size as usize).to_vec());
-            CredFree(credential as *const _);
-            serde_json::from_slice(&blob?).ok()
-        }
+    fn entry() -> Option<Entry> {
+        Entry::new("com.wenpad", "github.com").ok()
     }
 
-    /// Keeps the sign-in, replacing any earlier one; false when Credential Manager can't.
+    pub async fn load() -> Option<Signed> {
+        serde_json::from_slice(&entry()?.get_secret().ok()?).ok()
+    }
+
+    /// Keeps the sign-in, replacing any earlier one; false when the credential store can't.
     pub async fn save(signed: &Signed) -> bool {
-        let mut user: Vec<u16> = signed.account.login.encode_utf16().chain([0]).collect();
-        let mut blob = serde_json::to_vec(signed).expect("a sign-in serialises");
-        let credential = CREDENTIALW {
-            Type: CRED_TYPE_GENERIC,
-            // CredWriteW doesn't write through it.
-            TargetName: PWSTR(TARGET.0.cast_mut()),
-            UserName: PWSTR(user.as_mut_ptr()),
-            CredentialBlobSize: blob.len() as u32,
-            CredentialBlob: blob.as_mut_ptr(),
-            Persist: CRED_PERSIST_LOCAL_MACHINE,
-            ..Default::default()
-        };
-        unsafe { CredWriteW(&credential, 0).is_ok() }
+        let secret = serde_json::to_vec(signed).expect("a sign-in serialises");
+        entry().is_some_and(|entry| entry.set_secret(&secret).is_ok())
     }
 
     pub async fn forget() {
-        let _ = unsafe { CredDeleteW(TARGET, CRED_TYPE_GENERIC, None) };
+        if let Some(entry) = entry() {
+            let _ = entry.delete_credential();
+        }
     }
 }
 
