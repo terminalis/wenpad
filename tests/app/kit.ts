@@ -214,6 +214,42 @@ export async function openFile(name: string, content: string | number[]) {
   return path;
 }
 
+/** Sets the size of the page in CSS pixels. The window is sized in device pixels at the page's own scale, which a
+ * forced scale factor sets apart from the system's. */
+export async function windowSize(width: number, height: number) {
+  await browser.tauri.execute((_, width, height) => {
+    const tauri = (window as any).__TAURI__;
+    return tauri.window.getCurrentWindow()
+      .setSize(new tauri.dpi.PhysicalSize(width * devicePixelRatio, height * devicePixelRatio));
+  }, width, height);
+  await browser.waitUntil(() => browser.execute((width, height) => innerWidth === width && innerHeight === height,
+    width, height), { timeoutMsg: `the page never became ${width}×${height}` });
+}
+
+/** Saves the appearance as Home's main menu does, and loads the page again in it. */
+export async function theme(t: 'light' | 'dark') {
+  await home();
+  await $('button[aria-label="Main menu"]').click();
+  await $('#home-menu').$(`[aria-label="${t[0].toUpperCase() + t.slice(1)}"]`).click();
+  await browser.waitUntil(async () => (await rows<{ theme?: string }>('preferences'))[0]?.theme === t,
+    { timeoutMsg: `the ${t} appearance was never saved` });
+  await browser.refresh();
+  await ready();
+  await browser.waitUntil(() => browser.execute(t => document.documentElement.dataset.theme === t, t),
+    { timeoutMsg: `the page never loaded in the ${t} appearance` });
+}
+
+/** Stops the page's clock at a local time: Date.now() and new Date() give it until the page loads again. */
+export async function fixClock(iso: string) {
+  await browser.execute(iso => {
+    const real: DateConstructor = (window as any).realDate ??= Date, time = new real(iso).getTime();
+    (window as any).Date = class extends real {
+      constructor(...args: any[]) { super(...(args.length ? args : [time]) as [number]); }
+      static now() { return time; }
+    };
+  }, iso);
+}
+
 export const palette = () => $(`dialog${labelled('Search commands and settings')}`);
 
 /** Runs a command from command search (Ctrl+Shift+P). */

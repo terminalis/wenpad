@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests/app/tsconfig.json",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "test:app": "wdio run tests/app/wdio.conf.ts"
+    "test:app": "wdio run tests/app/wdio.conf.ts",
+    "landing-shots": "wdio run scripts/landing-shots.conf.ts"
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "5.3.0",

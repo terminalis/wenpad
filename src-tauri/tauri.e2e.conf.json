@@ -2,6 +2,6 @@
   "build": { "beforeBuildCommand": "npm run build:e2e", "frontendDist": "../dist-e2e" },
   "app": {
     "withGlobalTauri": true,
-    "security": { "capabilities": ["default", { "identifier": "e2e", "windows": ["main"], "permissions": ["wdio:default", "wdio-webdriver:default"] }] }
+    "security": { "capabilities": ["default", { "identifier": "e2e", "windows": ["main"], "permissions": ["wdio:default", "wdio-webdriver:default", "core:window:allow-set-size"] }] }
   }
 }

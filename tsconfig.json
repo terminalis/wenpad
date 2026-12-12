@@ -33,6 +33,7 @@
     "playwright.config.ts"
   ],
   "exclude": [
-    "tests/app"
+    "tests/app",
+    "scripts/landing-shots.*"
   ]
 }
