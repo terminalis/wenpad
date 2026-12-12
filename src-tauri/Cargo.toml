@@ -35,7 +35,7 @@ tokio = { version = "1", features = ["time"] }
 # For the webview settings in webview.rs: the version Tauri itself uses, so it builds once.
 webview2-com = "0.39"
 # For the webview settings in webview.rs: the version Tauri itself uses, so it builds once.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 # The GitHub sign-in in Credential Manager on Windows and the Keychain on macOS.
