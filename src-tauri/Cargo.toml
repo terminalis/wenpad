@@ -34,9 +34,12 @@ tokio = { version = "1", features = ["time"] }
 [target.'cfg(windows)'.dependencies]
 # For the webview settings in webview.rs: the version Tauri itself uses, so it builds once.
 webview2-com = "0.39"
-# For the webview settings in webview.rs and the GitHub sign-in in Credential Manager: the version Tauri itself uses,
-# so it builds once.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Security_Credentials"] }
+# For the webview settings in webview.rs: the version Tauri itself uses, so it builds once.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# The GitHub sign-in in Credential Manager on Windows and the Keychain on macOS.
+keyring = "4.2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # File dialogs through the desktop portal: the only way a Flatpak reaches the user's files.
