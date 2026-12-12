@@ -1,19 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "WenPad's window: its file dialogs, reading and writing what is picked in them, and closing after the quit prompt.",
+  "description": "WenPad's window: closing after the quit prompt. Its own commands check every path against what the writer opened.",
   "windows": ["main"],
   "permissions": [
     "core:default",
-    "core:window:allow-destroy",
-    "dialog:allow-open",
-    "dialog:allow-save",
-    "fs:allow-read-file",
-    "fs:allow-write-file",
-    "fs:allow-read-dir",
-    "fs:allow-mkdir",
-    "fs:allow-remove",
-    "fs:allow-rename",
-    "fs:allow-stat"
+    "core:window:allow-destroy"
   ]
 }

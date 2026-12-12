@@ -1,23 +1,16 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { configDefaults, defineConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 import { fileURLToPath, URL } from 'node:url';
 export default defineConfig(({ mode }) => {
-  // The desktop app's page, built into its own folder, which Tauri bundles. public/ stays the website's:
-  // the desktop build takes only the two files shared code and its page use (wenpad-desktop-static).
-  const desktop = mode === 'desktop';
+  // The desktop app's page, built into its own folder, which Tauri bundles. The e2e build is the same page with
+  // WebdriverIO's hooks, for the test app only.
+  const e2e = mode === 'e2e';
   return {
     plugins: [
       {
         name: 'wenpad-notices',
+        apply: () => !e2e,
         generateBundle() {
-          this.emitFile({
-            type: 'asset',
-            fileName: 'THIRD_PARTY_NOTICES.txt',
-            // One file for every version: the npm packages, then the desktop app's Rust libraries.
-            source: readFileSync('THIRD_PARTY_NOTICES.txt', 'utf8')
-              + '\n\nRust libraries in the desktop app\n\n' + readFileSync('src-tauri/THIRD_PARTY_NOTICES.txt', 'utf8'),
-          });
           // Every bundled npm package needs a "<name> — <licence file>" entry in the notices.
           const notices = readFileSync('THIRD_PARTY_NOTICES.txt', 'utf8');
           const packages = new Map<string, string>();
@@ -44,17 +37,14 @@ export default defineConfig(({ mode }) => {
         },
       },
       {
-        // The logo (Home's header) and theme.js (the palette before the first paint) are the only files
-        // from public/ the desktop app uses; the rest of public/ is the website's.
-        name: 'wenpad-desktop-static',
-        apply: (_config, env) => env.command === 'build' && env.mode === 'desktop',
-        generateBundle() {
-          for (const fileName of ['theme.js', 'wenpad-logo.svg'])
-            this.emitFile({ type: 'asset', fileName, source: readFileSync(join('public', fileName)) });
+        name: 'wenpad-e2e',
+        apply: () => e2e,
+        transform(code, id) {
+          if (id.endsWith('/src/native/main.ts')) return "import '@wdio/tauri-plugin';\n" + code;
         },
       },
     ],
-    publicDir: desktop ? false : 'public',
+    publicDir: 'src/native/public',
     server: { watch: { ignored: ['**/src-tauri/**'] } },
     // Pre-bundle Mermaid so its first dynamic import doesn't trigger a dev-server re-optimise and page reload.
     optimizeDeps: { include: ['mermaid'] },
@@ -64,12 +54,11 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: {
-      outDir: desktop ? 'dist-desktop' : 'dist',
+      outDir: e2e ? 'dist-e2e' : 'dist-desktop',
       // Mermaid's on-demand diagram engines (ELK layout, its grammar parser) are third-party chunks
       // of up to about 1.5 MB that load only when a diagram needs them.
       chunkSizeWarningLimit: 1500,
-      // The website's pages; the desktop app has its own page.
-      rolldownOptions: { input: desktop ? 'src/native/index.html' : ['index.html', 'install/index.html', 'privacy.html', 'terms.html'] },
+      rolldownOptions: { input: 'src/native/index.html' },
     },
     test: {
       globals: true,
@@ -77,7 +66,6 @@ export default defineConfig(({ mode }) => {
       environment: 'node',
       setupFiles: ['./tests/setup.ts'],
       include: ['tests/**/*.{test,spec}.ts'],
-      exclude: [...configDefaults.exclude, 'tests/browser/**'],
     },
   };
 });

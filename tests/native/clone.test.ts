@@ -1,36 +1,29 @@
 // @vitest-environment jsdom
-import { open } from '@tauri-apps/plugin-dialog';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { openFolderHandle } from '../../src/app';
+import { openFolderPath } from '../../src/app';
 import { openClone } from '../../src/native/clone';
 import type { Cloned, Listed } from '../../src/native/github';
+import { memoryDisk } from '../disk-stand-in';
+import { memoryStore } from '../store-stand-in';
 import { buttonNamed, field, noticeText, octocat, openDialog, useDom, useGitHubStand } from './stand-ins';
 
-vi.mock('../../src/app', () => ({ openFolderHandle: vi.fn(async () => {}) }));
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(async () => '/work') }));
+vi.mock('../../src/app', () => ({ openFolderPath: vi.fn(async () => {}) }));
+let stand: ReturnType<typeof memoryDisk>, state: ReturnType<typeof memoryStore>;
 beforeEach(() => {
   useDom();
-  vi.mocked(openFolderHandle).mockClear();
-  vi.mocked(open).mockClear();
-  localStorage.removeItem('wenpad-clone-folder');
+  vi.mocked(openFolderPath).mockClear();
+  stand = memoryDisk({}, '/work');
+  state = memoryStore();
 });
 
 const repository = (n: number): Listed =>
   ({ fullName: `octocat/notes-${n}`, cloneUrl: `https://github.com/octocat/notes-${n}.git`, private: n === 100 });
 const area = () => openDialog()!.querySelector('.clone-repositories')!;
 
-test('signed out, the repositories area is one row offering the sign-in', async () => {
-  useGitHubStand();
-  openClone();
-  await vi.waitFor(() => expect(buttonNamed('Sign in to GitHub…', area())).toBeTruthy());
-  expect(area().classList.contains('listing')).toBe(false);
-  expect(buttonNamed('Choose folder…', openDialog()!)).toBeUndefined();
-});
-
 test("signed in, the area has the list's height while loading, and every page is listed, filtered and fills the address", async () => {
   let release = () => {};
   const pages = [Array.from({ length: 100 }, (_, n) => repository(n + 1)), [repository(101)]];
-  const stand = useGitHubStand({
+  const github = useGitHubStand({
     account: vi.fn(async () => octocat),
     repositories: vi.fn(async (page: number) => {
       if (page === 1) await new Promise<void>(resolve => { release = resolve; });
@@ -42,7 +35,7 @@ test("signed in, the area has the list's height while loading, and every page is
   expect(area().classList.contains('listing')).toBe(true);
   release();
   await vi.waitFor(() => expect(openDialog()!.querySelectorAll('.clone-list li')).toHaveLength(101));
-  expect(stand.repositories).toHaveBeenCalledTimes(2);
+  expect(github.repositories).toHaveBeenCalledTimes(2);
   const filter = field('Your repositories');
   filter.value = 'notes-10';
   filter.dispatchEvent(new Event('input'));
@@ -54,57 +47,72 @@ test("signed in, the area has the list's height while loading, and every page is
 });
 
 test("an address that isn't https:// is refused before the picker; Clone… picks the folder, clones and opens it", async () => {
-  const stand = useGitHubStand({
+  const github = useGitHubStand({
     clone: vi.fn(async (_url: string, _folder: string, progress: (step: { phase: 'receiving'; done: number; total: number }) => void) => {
       progress({ phase: 'receiving', done: 5, total: 10 });
       return { folder: '/work/notes', filtered: ['big.bin'] };
     }),
   });
+  stand.offer('/work');
   openClone();
   field('Repository address').value = 'git@github.com:owner/notes.git';
   buttonNamed('Clone…', openDialog()!)!.click();
   await vi.waitFor(() => expect(openDialog()!.textContent).toContain('copy the HTTPS address from the Code button'));
-  expect(open).not.toHaveBeenCalled();
+  expect(stand.disk.chooseFolder).not.toHaveBeenCalled();
   field('Repository address').value = 'https://github.com/owner/notes.git';
   buttonNamed('Clone…', openDialog()!)!.click();
-  await vi.waitFor(() => expect(openFolderHandle).toHaveBeenCalled());
-  expect(open).toHaveBeenCalledWith(expect.objectContaining({ directory: true, defaultPath: undefined, title: 'Clone into' }));
-  expect(stand.clone).toHaveBeenLastCalledWith('https://github.com/owner/notes.git', '/work', expect.any(Function));
-  expect(vi.mocked(openFolderHandle).mock.calls[0][0]).toMatchObject({ path: '/work/notes' });
+  await vi.waitFor(() => expect(openFolderPath).toHaveBeenCalled());
+  expect(stand.disk.chooseFolder).toHaveBeenCalledWith({ title: 'Clone into', start: undefined });
+  expect(github.clone).toHaveBeenLastCalledWith('https://github.com/owner/notes.git', '/work', expect.any(Function));
+  expect(openFolderPath).toHaveBeenCalledWith('/work/notes');
   expect(openDialog()).toBeNull();
   expect(noticeText()).toContain('big.bin');
 });
 
 test('a cancelled picker clones nothing, and the next Clone… starts where the last clone went', async () => {
-  const stand = useGitHubStand();
-  vi.mocked(open).mockResolvedValueOnce(null);
+  const github = useGitHubStand();
+  stand.offer(null, '/work', '/work');
   openClone();
   field('Repository address').value = 'https://github.com/owner/notes.git';
   buttonNamed('Clone…', openDialog()!)!.click();
-  await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(stand.disk.chooseFolder).toHaveBeenCalledTimes(1));
   await new Promise(resolve => setTimeout(resolve));
-  expect(stand.clone).not.toHaveBeenCalled();
+  expect(github.clone).not.toHaveBeenCalled();
   expect(buttonNamed('Clone…', openDialog()!)!.disabled).toBe(false);
   buttonNamed('Clone…', openDialog()!)!.click();
-  await vi.waitFor(() => expect(openFolderHandle).toHaveBeenCalled());
+  await vi.waitFor(() => expect(openFolderPath).toHaveBeenCalled());
+  expect(state.rows('preferences').get('device')).toEqual({ cloneFolder: '/work' });
   openClone();
   field('Repository address').value = 'https://github.com/owner/other.git';
   buttonNamed('Clone…', openDialog()!)!.click();
-  await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(3));
-  expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ defaultPath: '/work' }));
+  await vi.waitFor(() => expect(stand.disk.chooseFolder).toHaveBeenCalledTimes(3));
+  expect(stand.disk.chooseFolder).toHaveBeenLastCalledWith({ title: 'Clone into', start: '/work' });
+});
+
+test('a failed read of the saved clone folder says so and starts nothing', async () => {
+  const github = useGitHubStand();
+  state.store.get = async () => { throw 'The state folder could not be read.'; };
+  openClone();
+  field('Repository address').value = 'https://github.com/owner/notes.git';
+  buttonNamed('Clone…', openDialog()!)!.click();
+  await vi.waitFor(() => expect(openDialog()!.textContent).toContain('The state folder could not be read.'));
+  expect(stand.disk.chooseFolder).not.toHaveBeenCalled();
+  expect(github.clone).not.toHaveBeenCalled();
+  expect(buttonNamed('Clone…', openDialog()!)!.disabled).toBe(false);
 });
 
 test('Cancel during a clone stops it', async () => {
   let finish = (_cloned: Cloned) => {};
-  const stand = useGitHubStand({ clone: vi.fn(() => new Promise<Cloned>(resolve => { finish = resolve; })) });
+  const github = useGitHubStand({ clone: vi.fn(() => new Promise<Cloned>(resolve => { finish = resolve; })) });
+  stand.offer('/work');
   openClone();
   field('Repository address').value = 'https://github.com/owner/notes.git';
   buttonNamed('Clone…', openDialog()!)!.click();
-  await vi.waitFor(() => expect(stand.clone).toHaveBeenCalled());
+  await vi.waitFor(() => expect(github.clone).toHaveBeenCalled());
   buttonNamed('Cancel', openDialog()!)!.click();
-  expect(stand.cancelClone).toHaveBeenCalled();
+  expect(github.cancelClone).toHaveBeenCalled();
   finish({ folder: '/work/notes', filtered: ['big.bin'] });
   await new Promise(resolve => setTimeout(resolve));
-  expect(openFolderHandle).not.toHaveBeenCalled();
+  expect(openFolderPath).not.toHaveBeenCalled();
   expect(noticeText()).toBe('');
 });

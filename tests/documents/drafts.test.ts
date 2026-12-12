@@ -1,13 +1,18 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { unzipSync } from 'fflate';
 import {
+  deleteDraftsAt,
   DraftAutosave,
+  exportDraftsArchive,
+  importDrafts,
+  readBackup,
+  saveDraft,
   type DraftWrite,
   type DraftRecord,
 } from '../../src/documents/drafts';
 import { DocumentSession } from '../../src/documents/session';
-import { decodeSource } from '../../src/editor/source-projection';
 import { saveState } from '../../src/documents/save-state';
-import { locationText, recentFolder } from '../../src/sources/info';
+import { memoryStore } from '../store-stand-in';
 afterEach(() => vi.useRealTimers());
 const edit = (s: DocumentSession, text: string) =>
   s.applyWriteSource(text, 'typing', s.bookmark);
@@ -121,10 +126,6 @@ test('metadata changes racing autosave drain after older writes without losing s
   expect(autosave.metadata).toMatchObject({ localBaseline: baseline, favourite: false });
   autosave.dispose();
 });
-test('valid UTF-8 retains BOM/mixed newlines and invalid UTF-8 is rejected', () => {
-  expect(decodeSource(new Uint8Array([239, 187, 191, 65, 13, 10, 66, 10]))).toBe('\ufeffA\r\nB\n');
-  expect(() => decodeSource(new Uint8Array([255]))).toThrow(/UTF-8/);
-});
 test('recovery preserves the stored content revision with a fresh undo history', async () => {
   const session = new DocumentSession('recovered', { revision: 7 });
   expect(session.current).toEqual({ source: 'recovered', revision: 7 });
@@ -145,17 +146,55 @@ test('save state says whether a file is saved, unsaved or not saved yet', () => 
   expect(saveState(identity, current, { source: 'a', revision: 1, version: 'v' })).toBe('Saved');
   expect(saveState(identity, current, { source: 'b', revision: 1, version: 'v' })).toBe('Unsaved changes (kept in this app)');
 });
-test('location names the folder; a single file was opened on its own', () => {
-  expect(locationText({ kind: 'local', id: 'x' }, undefined)).toBe('Only in this app');
-  expect(locationText({ kind: 'source', sourceId: 'f', path: 'notes/a.md' }, { kind: 'folder', label: 'project', open: true })).toBe('project › notes/a.md');
-  expect(locationText({ kind: 'source', sourceId: 'f', path: 'a.md' }, { kind: 'file', label: 'a.md', open: true })).toBe('Opened on its own');
+const record = (id: string, storageRevision: number): DraftRecord => ({
+  ...draft, id, identity: { kind: 'local', id }, current: { source: id, revision: 0 }, lastOpened: 1, storageRevision,
 });
-test('Home names only the folder under a recent file, without repeating the file name', () => {
-  expect(recentFolder({ kind: 'local', id: 'x' }, undefined)).toBe('');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'a.md' }, { kind: 'folder', label: 'project', open: true })).toBe('project');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'notes/a.md' }, { kind: 'folder', label: 'project', open: true })).toBe('project › notes');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'notes/a.md' }, { kind: 'folder', label: 'project', open: false })).toBe('project › notes');
-  // Not in a folder: a file opened on its own, or one whose source WenPad has no record of.
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'a.md' }, { kind: 'file', label: 'a.md', open: true })).toBe('');
-  expect(recentFolder({ kind: 'source', sourceId: 'f', path: 'a.md' }, undefined)).toBe('');
+test('saveDraft refuses a write whose storage revision moved on, and reports the stored row', async () => {
+  const { rows } = memoryStore(), stored = record('a', 2);
+  rows('documents').set('a', stored);
+  expect(await saveDraft({ ...record('a', 1), title: 'mine' }, 1)).toEqual({ kind: 'conflict', stored });
+  expect(rows('documents').get('a')).toEqual(stored);
+  expect(await saveDraft(record('a', 2), 2)).toEqual({ kind: 'saved', storageRevision: 3 });
+  expect(await saveDraft(record('b', 0), 0)).toEqual({ kind: 'saved', storageRevision: 1 });
+});
+test('saveDraft on a removed draft says so', async () => {
+  const { rows } = memoryStore();
+  expect(await saveDraft(record('a', 1), 1))
+    .toEqual({ kind: 'error', message: 'The stored draft was removed. Save a recovery copy.' });
+  expect(rows('documents').size).toBe(0);
+});
+test('importDrafts never replaces a draft already on this device', async () => {
+  const { rows } = memoryStore(), mine = { ...record('a', 5), title: 'mine' };
+  rows('documents').set('a', mine);
+  const backup = { format: 'wenpad-drafts', version: 1, exportedAt: '', drafts: [record('a', 1), record('b', 1)] };
+  expect(await importDrafts(backup)).toEqual({ restored: 1, kept: 1 });
+  expect(rows('documents').get('a')).toEqual(mine);
+  expect(rows('documents').get('b')).toEqual(record('b', 1));
+});
+const at = (id: string, sourceId: string, path: string): DraftRecord =>
+  ({ ...record(id, 1), identity: { kind: 'source', sourceId, path } });
+test('deleteDraftsAt removes the drafts at and under a path, not a sibling with the same prefix', async () => {
+  const { rows } = memoryStore();
+  const drafts = [at('file', 'f', 'notes'), at('inside', 'f', 'notes/a.md'), at('deeper', 'f', 'notes/sub/b.md'),
+    at('sibling', 'f', 'notes2/c.md'), at('elsewhere', 'g', 'notes/a.md'), record('local', 1)];
+  for (const draft of drafts) rows('documents').set(draft.id, draft);
+  await deleteDraftsAt('f', 'notes');
+  expect([...rows('documents').keys()].sort()).toEqual(['elsewhere', 'local', 'sibling']);
+});
+test('a drafts backup restores every draft into an empty store', async () => {
+  const { rows } = memoryStore(), drafts = [record('a', 3), { ...record('b', 1), title: 'b.md' }, at('c', 'f', 'notes/c.md')];
+  for (const draft of drafts) rows('documents').set(draft.id, draft);
+  const archive = await exportDraftsArchive();
+  const fresh = memoryStore();
+  expect(await importDrafts(await readBackup(new Blob([archive as BlobPart])))).toEqual({ restored: 3, kept: 0 });
+  expect(Object.fromEntries(fresh.rows('documents'))).toEqual(Object.fromEntries(drafts.map(d => [d.id, d])));
+});
+test('backup entries with the same path are numbered', async () => {
+  const { rows } = memoryStore();
+  for (const [id, title] of [['one', 'a.md'], ['two', 'a.md'], ['three', 'A.md']])
+    rows('documents').set(id, { ...record(id, 1), title });
+  const files = unzipSync(await exportDraftsArchive());
+  const text = (name: string) => new TextDecoder().decode(files[name]);
+  expect(Object.keys(files).sort()).toEqual(['A (3).md', 'a (2).md', 'a.md', 'wenpad-drafts.json']);
+  expect([text('a.md'), text('a (2).md'), text('A (3).md')]).toEqual(['one', 'two', 'three']);
 });

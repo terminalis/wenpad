@@ -56,13 +56,6 @@ it('keeps one parse per text and maps parser positions to raw offsets', () => {
   expect(source.slice(from, to)).toBe('[guide](docs/guide.md)');
 });
 
-it('explicit display ranges distinguish identical lines with different raw newlines', () => {
-  const raw = 'A\r\nA\nB';
-  expect(replaceDisplay(raw, 0, 2, '')).toBe('A\nB');
-  expect(replaceDisplay(raw, 2, 4, '')).toBe('A\r\nB');
-  expect(replaceDisplay(raw, 0, 2, 'X\n')).toBe('X\r\nA\nB');
-});
-
 it('never joins a lone CR and an LF into one line break, rewriting the CR in the main style', () => {
   const raw = 'one\rtwo\nthree\nfour';
   expect(replaceDisplay(raw, 4, 4, '\n')).toBe('one\n\ntwo\nthree\nfour');

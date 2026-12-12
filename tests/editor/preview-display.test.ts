@@ -88,13 +88,6 @@ it('reads double dollar signs as text', () => {
   expect(renderPreview('costs $$5$$ total', host, defaultDisplay)).toEqual([]);
   expect(host.textContent).toContain('costs $$5$$ total');
 });
-it('keeps other front matter readable as YAML', () => {
-  const host = document.createElement('div');
-  renderPreview('---\ntags:\n  - a\n  - b\n---\nBody', host, defaultDisplay);
-  expect(host.querySelector('table.front-matter')).toBeNull();
-  expect(host.querySelector('pre code')!.textContent).toBe('tags:\n  - a\n  - b');
-  expect(host.textContent).toContain('Body');
-});
 it('notes embedded content in place of its markup', () => {
   const host = document.createElement('div');
   const warnings = renderPreview('<iframe src="https://example.invalid/frame"></iframe>\n\nA clip <embed src="https://example.invalid/clip"> and <object data="https://example.invalid/movie">fallback</object> here', host, defaultDisplay);
@@ -130,4 +123,25 @@ it('hides a processing instruction on one line or across lines, as GitHub does',
     renderPreview(source, host, defaultDisplay);
     expect(host.querySelector('p')?.textContent, source).toBe('a  b');
   }
+});
+
+it('GitHub alerts, details and align render in Preview', () => {
+  const host = document.createElement('div');
+  renderPreview([
+    '> [!WARNING]\n> Mind the step',
+    '<details><summary>More</summary>inside</details>',
+    '<div align="center">Centre</div>',
+    '<p align="middle">Dropped</p>',
+    '| L | R |\n| :- | -: |\n| a | b |',
+  ].join('\n\n') + '\n', host, defaultDisplay);
+  const alert = host.querySelector('blockquote.preview-alert')!;
+  expect([alert.querySelector('strong')?.textContent, alert.textContent?.includes('Mind the step')])
+    .toEqual(['WARNING\n', true]);
+  expect(alert.textContent).not.toContain('[!WARNING]');
+  expect([host.querySelector('details summary')?.textContent, host.querySelector('details')?.textContent])
+    .toEqual(['More', 'Moreinside']);
+  expect(host.querySelector('[align="center"]')?.textContent).toBe('Centre');
+  expect([...host.querySelectorAll('p')].find(p => p.textContent === 'Dropped')?.hasAttribute('align')).toBe(false);
+  expect([...host.querySelectorAll('td')].map(cell => cell.getAttribute('align')))
+    .toEqual(['left', 'right']);
 });

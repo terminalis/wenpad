@@ -32,11 +32,14 @@ Requires Node.js and npm.
 
     npm run typecheck
     npm test
-    npx playwright install chromium webkit
-    npm run test:browser
     npm run build
 
-`npm run test:browser` starts its own development server and runs the shared app in Chromium and WebKit, the engines the desktop app uses on Windows and Linux, from a test page with stand-in file pickers (`tests/browser/app/`) that only the development server serves.
+`npm test` runs the Vitest suite; the real-app suite is under [Desktop app](#desktop-app).
+
+### Website
+
+The website is the static `website/` folder, with no build step: serve it with any static server to look at it.
+`.github/workflows/pages.yml` deploys it to GitHub Pages when it changes on `main`, adding the third-party notices.
 
 ### Desktop app
 
@@ -46,6 +49,12 @@ It needs Rust; on Windows also the Visual Studio Build Tools (C++), and on Linux
 (`libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev librsvg2-dev libssl-dev xdg-utils`).
 
     npm run tauri dev
+
+The app's own tests drive the built app with WebdriverIO, with test dialogs that the tests answer and a temporary
+data folder in place of the app's own:
+
+    npm run app:build-test
+    npm run test:app
 
 `npm run tauri build` builds the Windows exe, and `tools/package-msix.ps1` packs it into the MSIX for the
 Microsoft Store. [flatpak/README.md](flatpak/README.md) covers building the Flatpak. A version tag runs

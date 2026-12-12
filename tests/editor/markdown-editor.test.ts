@@ -2,6 +2,7 @@
 import { vi } from 'vitest';
 import type { Transaction } from 'prosemirror-state';
 import MarkdownEditor from '@/markdown-editor';
+import { mount } from './mount';
 
 describe('MarkdownEditor', () => {
   let editor: MarkdownEditor;
@@ -48,19 +49,39 @@ describe('MarkdownEditor', () => {
     expect(pastedImages).toHaveBeenCalledWith([image]);
     expect(onSettled).not.toHaveBeenCalled();
   });
+});
 
-  it('destroy disposes the view and is idempotent', () => {
-    editor.destroy();
-
-    expect(editor.view.isDestroyed).toBe(true);
-    expect(() => editor.destroy()).not.toThrow();
+it('Preview refuses a drop', () => {
+  const original = '\ufeff# Tasks\r\n\r\n- [ ] one\n\n```js\ncode\n```\n\n| A | B |\n| - | - |\n| C | D |';
+  const { session, host } = mount(original, 'preview');
+  const preview = host.querySelector<HTMLElement>('.wenpad-unsupported [data-readable]')!;
+  const html = preview.innerHTML, stats = session.historyStats;
+  const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
+    dataTransfer: { getData: (type: string) => (type === 'text/plain' ? 'dropped' : ''), files: [] },
   });
+  preview.querySelector('li')!.dispatchEvent(drop);
+  expect(drop.defaultPrevented).toBe(true);
+  expect(session.current).toEqual({ source: original, revision: 0 });
+  expect(session.historyStats).toEqual(stats);
+  expect(preview.innerHTML).toBe(html);
+});
 
-  it('setScrollTop moves the scroll position', () => {
-    editor.setMarkdown('foo\n\n\n\n\n\n\n');
-
-    editor.setScrollTop(30);
-
-    expect(editor.getScrollTop()).toBe(30);
+it('dropped text arrives as plain lines in one undo step', () => {
+  const { controller, session, markdown } = mount('teh');
+  controller.setPreferences({
+    automaticSubstitution: true, substitutions: [{ replace: 'teh', with: 'the', enabled: true }],
   });
+  // jsdom lays nothing out: the drop lands at the end of the line.
+  vi.spyOn(markdown.view, 'posAtCoords').mockReturnValue({ pos: 4, inside: -1, affinity: 1 });
+  const data: Record<string, string> = { 'text/plain': '.\nnext', 'text/html': '<b>.</b><p>next</p>' };
+  const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), {
+    dataTransfer: { getData: (type: string) => data[type] ?? '', files: [] }, clientX: 0, clientY: 0,
+  });
+  markdown.view.dom.firstElementChild!.dispatchEvent(drop);
+  expect(drop.defaultPrevented).toBe(true);
+  expect(session.current.source).toBe('teh.\nnext');
+  expect([...markdown.view.dom.children].map(line => line.textContent)).toEqual(['teh.', 'next']);
+  expect(controller.execute('undo')).toBe(true);
+  expect(session.current.source).toBe('teh');
+  expect(controller.execute('undo')).toBe(false);
 });

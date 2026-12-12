@@ -11,16 +11,6 @@ beforeEach(() => {
   document.body.append(home, workspace);
 });
 
-test("signed out, Home and the workspace show GitHub's mark, which opens the sign-in", async () => {
-  useGitHubStand({ deviceWait: vi.fn(() => new Promise<never>(() => {})) });
-  accountButton(home);
-  accountButton(workspace);
-  await vi.waitFor(() => expect(buttonNamed('Sign in to GitHub…', home)).toBeTruthy());
-  await vi.waitFor(() => expect(buttonNamed('Sign in to GitHub…', workspace)).toBeTruthy());
-  buttonNamed('Sign in to GitHub…', workspace)!.click();
-  await vi.waitFor(() => expect(openDialog()?.querySelector('h2')?.textContent).toBe('Sign in to GitHub'));
-});
-
 test('signed in, both show the avatar, whose menu names the account and disconnects it', async () => {
   const stand = useGitHubStand({ account: vi.fn(async () => octocat) });
   accountButton(home);

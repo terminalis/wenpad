@@ -30,6 +30,12 @@ serde = { version = "1", features = ["derive"] }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json"] }
 # Waiting between polls while the writer signs in.
 tokio = { version = "1", features = ["time"] }
+# The file path and version a write sends in its headers, which the page URI-encodes.
+percent-encoding = "2"
+# WebdriverIO's hooks into the page and its WebDriver server, in test builds only.
+tauri-plugin-wdio = { version = "1", optional = true }
+# Its 1.x releases link gtk 0.18 on Linux, which can't be built beside Tauri's gtk 0.19.
+tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 # For the webview settings in webview.rs: the version Tauri itself uses, so it builds once.
@@ -54,6 +60,8 @@ oo7 = { version = "0.7", default-features = false, features = ["tokio", "openssl
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
+# Builds for the end-to-end tests: file dialogs answered from the tests' queue, driven through WebdriverIO.
+e2e = ["dep:tauri-plugin-wdio", "dep:tauri-plugin-wdio-webdriver"]
 
 [profile.release]
 codegen-units = 1

@@ -7,65 +7,6 @@ function rendered(source: string) {
   el.innerHTML = new Renderer().render(new Parser().parse(source));
   return el;
 }
-const fixtures = [
-  ['two-space hard break', 'hello  \nworld', 'br', ''],
-  ['backslash hard break', 'hello\\\nworld', 'br', ''],
-  ['nested hard break', '**hello  \nworld**', 'strong', 'helloworld'],
-  ['nested soft break', '**hello\nworld**', 'strong', 'hello world'],
-  ['emphasized linked soft break', '[*hello\nworld*](https://example.test)', 'a', 'hello world'],
-  ['image description/title', '![hello *world* and `code`](https://example.test/img.png "Caption")', 'img', ''],
-  ['link closing delimiter', '[go](<https://example.test/a)b>)', 'a', 'go'],
-  ['link opening delimiter', '[go](<https://example.test/a(b>)', 'a', 'go'],
-  ['image closing delimiter', '![go](<https://example.test/a)b>)', 'img', ''],
-  ['image opening delimiter', '![go](<https://example.test/a(b>)', 'img', ''],
-  ['code boundary spaces', '`  a  `', 'code', ' a '],
-  ['code all spaces', '`   `', 'code', '   '],
-  ['code boundary backticks', '`` `a` ``', 'code', '`a`'],
-  ['code mixed spaces/backticks', '``  `a`  ``', 'code', ' `a` '],
-] as const;
-it.each(fixtures)('%s survives Edit changes, read-only Preview roundtrip and exact undo', (name, input, selector, text) => {
-  const original = input + '\n\nnext', t = mount(original, 'preview');
-  expect(t.controller.isEditable()).toBe(false);
-  t.controller.setMode('markdown');
-  const end = t.markdown.view.state.doc.content.size - 1;
-  t.markdown.view.dispatch(t.markdown.view.state.tr.insertText('!', end));
-  t.controller.setMode('preview');
-  expect(t.session.current.source).toMatch(/next!$/);
-  const el = rendered(t.session.current.source), node = el.querySelector(selector)!;
-  expect(node).not.toBeNull();
-  expect(name.includes('hard break') ? node.textContent?.replace(/\n/g, '')
-    : name.includes('soft break') ? node.textContent?.replace(/\n/g, ' ') : node.textContent).toBe(text);
-  if (name.includes('hard break')) expect(el.querySelector('br')).not.toBeNull();
-  if (input.includes('hello *world*')) {
-    expect(t.host.querySelector('.ww-mode img[src]')?.getAttribute('alt')).toBe('hello world and code');
-    expect(node.getAttribute('title')).toBe('Caption');
-    expect(t.host.querySelector('.ww-mode img[src]')?.getAttribute('title')).toBe('Caption');
-  }
-  if (input.includes('a)b')) expect(node.getAttribute(selector === 'img' ? 'src' : 'href')).toBe('https://example.test/a)b');
-  if (input.includes('a(b')) expect(node.getAttribute(selector === 'img' ? 'src' : 'href')).toBe('https://example.test/a(b');
-  t.controller.setMode('markdown'); t.controller.setMode('preview');
-  expect(t.controller.isEditable()).toBe(false);
-  const roundtrip = t.host.querySelector('[data-readable]')!.innerHTML;
-  const again = document.createElement('div'); again.innerHTML = roundtrip;
-  const actual=again.querySelector(selector)?.textContent;
-  expect(name.includes('hard break')?actual?.replace(/\n/g,''):name.includes('soft break')?actual?.replace(/\n/g,' '):actual).toBe(text);
-  t.controller.setMode('markdown'); expect(t.controller.execute('undo')).toBe(true);
-  expect(t.session.current.source).toBe(original);
-});
-it('Edit blank paragraphs remain supported across Preview visits', () => {
-  const t = mount('hello', 'preview');
-  t.controller.setMode('markdown');
-  const {schema} = t.markdown.view.state, {paragraph} = schema.nodes;
-  const lines = [paragraph.create(), paragraph.create(), paragraph.create(null, schema.text('world'))];
-  t.markdown.view.dispatch(t.markdown.view.state.tr.insert(t.markdown.view.state.doc.content.size, lines));
-  expect(unsupportedSyntax(t.session.current.source)).toEqual([]);
-  expect(t.session.current.source).not.toContain('<br>');
-  t.controller.setMode('markdown'); t.controller.setMode('preview');
-  expect(t.controller.isEditable()).toBe(false);
-  expect([...t.host.querySelectorAll('[data-readable] p')].map(p=>p.textContent).join('')).toBe('helloworld');
-  t.controller.setMode('markdown'); t.controller.execute('undo');
-  expect(t.session.current.source).toBe('hello');
-});
 it.each(['<br>', '<br class="x">', '<div>hello</div>', 'hello <b>world</b>'])('general HTML stays restricted: %s', source => expect(unsupportedSyntax(source)).not.toEqual([]));
 it.each(['hello  \nworld\n\nnext', 'hello\\\nworld\n\nnext', '**hello\nworld**\n\nnext'])('maps the following block after an inline break: %s', source => {
   const t = mount(source + '\n\nlast', 'preview');

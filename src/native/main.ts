@@ -1,15 +1,15 @@
-// The desktop app: the shared app in a Tauri window, with the browser's file API provided by Tauri, the
-// files the system asks WenPad to open, and git and GitHub for repository folders. It has no landing page.
+// The desktop app: the shared app in a Tauri window, with the files the system asks WenPad to open, and git and
+// GitHub for repository folders. It has no landing page.
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { homeDir } from '@tauri-apps/api/path';
-import { openHandles, start } from '../app';
+import { openPaths, start } from '../app';
 import './git.css';
 import type { Extensions } from '../extensions';
 import { notice } from '../ui/dom';
 import { accountButton } from './account';
 import { cloneButton, cloneCommand } from './clone';
-import { DesktopFileHandle, diskPath, fileFolder, installPickers, revive } from './files';
+import { diskPath, fileFolder } from './files';
 import { offerRepository } from './folder';
 import { openHistory } from './history';
 import { askBeforeQuitting } from './quit';
@@ -17,11 +17,10 @@ import { changed, saveAll } from './save';
 import { gitPreferences } from './save-dialog';
 import { githubStatus, syncCommand, syncInFolder } from './sync';
 
-installPickers();
 /** Opens the files handed to WenPad that are waiting. */
 const openFiles = async () => {
   const paths = await invoke<string[]>('opened_files');
-  if (paths.length) await openHandles(paths.map(path => new DesktopFileHandle(path)));
+  if (paths.length) await openPaths(paths);
 };
 /** The window frame takes WenPad's background and text colours, and its light or dark appearance. */
 const colourFrame = () => {
@@ -43,7 +42,7 @@ const extensions: Extensions = {
 // Home shows a file opened on its own by its folder from the user folder, so that is looked up before the first screen.
 void homeDir().catch(() => '').then(home => {
   extensions.fileFolder = identity => fileFolder(home, identity);
-  return start({ revive, extensions });
+  return start({ extensions });
 }).then(async () => {
   colourFrame();
   new MutationObserver(colourFrame).observe(document.documentElement, { attributeFilter: ['data-theme'] });

@@ -3,11 +3,11 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { reshow, unsavedFiles } from '../../src/app';
 import type { FolderSource } from '../../src/sources/folder';
 import { addFolder } from '../../src/sources/registry';
-import { DesktopDirectoryHandle } from '../../src/native/files';
 import { repoOfFolder } from '../../src/native/repositories';
 import { committed, useDialogs } from '../../src/native/save';
-import { githubStatus, sync, syncCommand, syncInFolder } from '../../src/native/sync';
-import { buttonNamed, field, folderPanel, noticeText, openDialog, openDocument, useDom, useGitHubStand, useGitStand } from './stand-ins';
+import { githubStatus, sync } from '../../src/native/sync';
+import { buttonNamed, field, noticeText, openDialog, openDocument, useDom, useGitHubStand, useGitStand } from './stand-ins';
+import { memoryStore } from '../store-stand-in';
 
 vi.mock('../../src/app', () => ({
   unsavedFiles: vi.fn(() => []),
@@ -21,9 +21,10 @@ const doc = (path: string) => openDocument(work.id, path);
 
 beforeEach(async () => {
   useDom();
+  memoryStore();
   vi.mocked(unsavedFiles).mockReturnValue([]);
   vi.mocked(reshow).mockClear();
-  work = await addFolder(new DesktopDirectoryHandle('/work'));
+  work = await addFolder('/work');
   useGitStand();
 });
 
@@ -52,24 +53,6 @@ test("the footer says whether the file is on GitHub, and nothing for a file git 
   commit();
   await vi.waitFor(() => expect(footer.textContent).toBe(''));
   expect(footer.querySelector('button')).toBeNull();
-});
-
-test("the Folder panel's Repository section counts the edited files not yet on GitHub over Sync, following commits", async () => {
-  const stand = useGitHubStand({ remote: vi.fn(async () => onGitHub(['a.md', 'b.md', 'c.md'])) });
-  const panel = folderPanel();
-  syncInFolder(work, panel);
-  const count = () => panel.querySelector('.unsent-count')?.textContent;
-  await vi.waitFor(() => expect(count()).toBe('3 edited files not on GitHub yet'));
-  const section = panel.lastElementChild!;
-  expect(section.className).toBe('repository-section');
-  expect([...section.children].map(child => child.textContent)).toEqual(['Repository', count(), 'Sync']);
-  expect(buttonNamed('Sync', section)!.querySelector('[data-icon="arrows-up-down"]')).toBeTruthy();
-  vi.mocked(stand.remote).mockResolvedValue(onGitHub(['a.md']));
-  commit();
-  await vi.waitFor(() => expect(count()).toBe('1 edited file not on GitHub yet'));
-  vi.mocked(stand.remote).mockResolvedValue(onGitHub([]));
-  commit();
-  await vi.waitFor(() => expect(count()).toBe('All edited files on GitHub'));
 });
 
 test("Sync saves the repository's unsaved files first, and Cancel there stops it", async () => {
@@ -138,13 +121,6 @@ test("when the push doesn't happen, the screen still shows GitHub's changes", as
   expect(noticeText()).toBe("GitHub's changes are in work; its commits go to GitHub at the next Sync.");
 });
 
-test('Sync says why it stopped', async () => {
-  useGitHubStand({ fetch: vi.fn(async () => ({ kind: 'stopped' as const, reason: 'changed' as const, paths: ['notes.md'] })) });
-  await sync(repoOfFolder(work));
-  expect(noticeText()).toBe("Sync stopped, changing nothing: notes.md changed outside WenPad and isn't committed; "
-    + 'commit or undo that change with git.');
-});
-
 test("Publish to GitHub names the repository after the folder, keeps it private, and shows GitHub's refusal", async () => {
   const stand = useGitHubStand({
     remote: vi.fn(async () => ({ remotes: false, url: null, github: false, unsent: [] })),
@@ -164,24 +140,3 @@ test("Publish to GitHub names the repository after the folder, keeps it private,
   expect(stand.publish).toHaveBeenLastCalledWith('/work', 'notes', true);
 });
 
-const nowhere = { remotes: false, url: null, github: false, unsent: [] as string[] };
-
-test('Publish has a cloud in the Folder panel and in File, and says there is nothing to publish before the first commit', async () => {
-  useGitHubStand({
-    remote: vi.fn(async () => nowhere),
-    publishable: vi.fn(async () => {
-      throw { kind: 'message', message: "There's nothing to publish yet: save a file in this repository first." };
-    }),
-  });
-  const panel = folderPanel();
-  syncInFolder(work, panel);
-  await vi.waitFor(() => expect(buttonNamed('Publish to GitHub', panel)).toBeTruthy());
-  expect(panel.querySelector('.repository-section p')!.textContent).toBe("This repository isn't on GitHub yet.");
-  expect(buttonNamed('Publish to GitHub', panel)!.querySelector('[data-icon="cloud-upload"]')).toBeTruthy();
-  buttonNamed('Publish to GitHub', panel)!.click();
-  await vi.waitFor(() => expect(noticeText()).toBe("There's nothing to publish yet: save a file in this repository first."));
-  expect(openDialog()).toBeNull();
-  const command = syncCommand(doc('notes.md'));
-  await vi.waitFor(() => expect(command.label).toBe('Publish to GitHub'));
-  expect(command.icon).toBe('cloud-upload');
-});

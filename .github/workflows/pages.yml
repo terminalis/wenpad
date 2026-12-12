@@ -1,0 +1,49 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - THIRD_PARTY_NOTICES.txt
+      - src-tauri/THIRD_PARTY_NOTICES.txt
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+      - name: Add the third-party notices
+        run: |
+          { cat THIRD_PARTY_NOTICES.txt; printf '\n\nRust libraries in the desktop app\n\n'; cat src-tauri/THIRD_PARTY_NOTICES.txt; } > website/THIRD_PARTY_NOTICES.txt
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

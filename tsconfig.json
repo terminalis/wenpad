@@ -6,6 +6,7 @@
     "strict": true,
     "skipLibCheck": false,
     "noEmit": true,
+    "allowJs": true,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
@@ -29,7 +30,11 @@
     "src/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.ts",
-    "vite.config.ts",
-    "playwright.config.ts"
+    "website/**/*.js",
+    "vite.config.ts"
+  ],
+  "exclude": [
+    "tests/app",
+    "scripts/landing-shots.*"
   ]
 }

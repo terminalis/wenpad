@@ -5,9 +5,9 @@ import { encodeSource } from './editor/source-projection';
 import { extensions, type SaveTools } from './extensions';
 import { adopt, readDisk } from './open-documents';
 import type { Workspace } from './screens/workspace';
+import { saveLocation } from './sources/disk';
 import { FolderSource } from './sources/folder';
 import { basename } from './sources/paths';
-import { pickSaveLocation } from './sources/pickers';
 import { addFile, folderHolding, sourceFor } from './sources/registry';
 import type { FileSource } from './sources/types';
 import { conflictDialog } from './ui/disk-change';
@@ -46,18 +46,18 @@ export function createSaving(screen: {
   async function writeFile(doc: OpenDocument, saveAs: boolean, overwrite = false): Promise<boolean> {
     const identity = doc.session.identity, source = sourceFor(identity);
     const inPlace = !saveAs && !!source;
-    const picker = inPlace ? null : pickSaveLocation(doc.title, doc.fileType);
+    const picker = inPlace ? null : saveLocation(doc.title, doc.fileType);
     try {
       if (shows(doc) && !(await screen.settle())) { await picker; return false; }
       const version = { ...doc.session.current }, bytes = encodeSource(version.source);
       let target: { source: FileSource; path: string };
       if (picker) {
-        const handle = await picker;
-        if (!handle) { report(doc, `Save canceled. Your changes are still kept in this app.`); return false; }
-        const held = await folderHolding(handle);
+        const path = await picker;
+        if (!path) { report(doc, `Save canceled. Your changes are still kept in this app.`); return false; }
+        const held = folderHolding(path);
         if (held) target = held;
         else {
-          const file = await addFile({ handle });
+          const file = await addFile({ path });
           target = { source: file, path: file.label };
         }
       } else target = { source: source!, path: (identity as { path: string }).path };

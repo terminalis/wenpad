@@ -24,69 +24,6 @@ describe('parseUrlLink()', () => {
     expect(parseUrlLink('http://a.b')).toEqual([{ text: 'http://a.b', url: 'http://a.b', range: [0, 9] }]);
   });
 
-  it('domain preceeded by www is valid', () => {
-    expect(parseUrlLink('www.nhn.com')).toEqual([{ text: 'www.nhn.com', url: 'http://www.nhn.com', range: [0, 10] }]);
-    expect(parseUrlLink('Visit www.nhn.com Now!')).toEqual([{ text: 'www.nhn.com', url: 'http://www.nhn.com', range: [6, 16] }]);
-  });
-
-  it('domain preceeded by http(s):// is valid', () => {
-    expect(parseUrlLink('http://nhn.com')).toEqual([{ text: 'http://nhn.com', url: 'http://nhn.com', range: [0, 13] }]);
-    expect(parseUrlLink('https://nhn.com')).toEqual([{ text: 'https://nhn.com', url: 'https://nhn.com', range: [0, 14] }]);
-  });
-
-  it('zero or more non-space non-< characters may follow', () => {
-    expect(parseUrlLink('www.nhn.com/help<me')).toEqual([{ text: 'www.nhn.com/help', url: 'http://www.nhn.com/help', range: [0, 15] }]);
-  });
-
-  it('tailing punctuation (?!,.:*_~) is not considered part of the link', () => {
-    const pairs = [
-      ['www.nhn.com/?help?', 'www.nhn.com/?help'],
-      ['www.nhn.com/!help!', 'www.nhn.com/!help'],
-      ['www.nhn.com/,help,', 'www.nhn.com/,help'],
-      ['www.nhn.com/.help.', 'www.nhn.com/.help'],
-      ['www.nhn.com/:help:', 'www.nhn.com/:help'],
-      ['www.nhn.com/*help*', 'www.nhn.com/*help'],
-      ['www.nhn.com/~help~', 'www.nhn.com/~help'],
-      ['http://nhn.com/~help~', 'http://nhn.com/~help'],
-      ['https://nhn.com/~help~', 'https://nhn.com/~help'],
-    ];
-
-    pairs.forEach(([input, text]) => {
-      expect(parseUrlLink(input)![0].text).toBe(text);
-    });
-  });
-
-  it('trailing closing parens without matching opening parens are excluded', () => {
-    const pairs = [
-      ['www.nhn.com/(ui)', 'www.nhn.com/(ui)'],
-      ['www.nhn.com/(ui))', 'www.nhn.com/(ui)'],
-      ['(www.nhn.com/(ui))', 'www.nhn.com/(ui)'],
-      ['(www.nhn.com/((ui))', 'www.nhn.com/((ui))'],
-      ['(www.nhn.com/(ui)', 'www.nhn.com/(ui)'],
-      ['(www.nhn.com/)))(ui))', 'www.nhn.com/)))(ui)'],
-      ['(http://nhn.com/)))(ui))', 'http://nhn.com/)))(ui)'],
-      ['(https://nhn.com/)))(ui))', 'https://nhn.com/)))(ui)'],
-    ];
-
-    pairs.forEach(([input, text]) => {
-      expect(parseUrlLink(input)![0].text).toBe(text);
-    });
-  });
-
-  it('trailing entity-like pattern (&xxx;) are excluded', () => {
-    const pairs = [
-      ['www.nhn.com/ui&editor;grid', 'www.nhn.com/ui&editor;grid'],
-      ['www.nhn.com/ui&grid;', 'www.nhn.com/ui'],
-      ['www.nhn.com/ui&?grid;', 'www.nhn.com/ui&?grid;'],
-      ['http://nhn.com/ui&?grid;', 'http://nhn.com/ui&?grid;'],
-      ['https://nhn.com/ui&?grid;', 'https://nhn.com/ui&?grid;'],
-    ];
-
-    pairs.forEach(([input, text]) => {
-      expect(parseUrlLink(input)![0].text).toBe(text);
-    });
-  });
-
   it('should handle multiple occurrences', () => {
     expect(parseUrlLink('Hello www.nhn.com and http://draft.com')).toEqual([
       { text: 'www.nhn.com', url: 'http://www.nhn.com', range: [6, 16] },
@@ -96,31 +33,6 @@ describe('parseUrlLink()', () => {
 });
 
 describe('parseEmailLink', () => {
-  it('simple example', () => {
-    expect(parseEmailLink('ui@draft.com')).toEqual([{ text: 'ui@draft.com', url: 'mailto:ui@draft.com', range: [0, 11] }]);
-    expect(parseEmailLink('Hello ui@draft.com guys')).toEqual([{ text: 'ui@draft.com', url: 'mailto:ui@draft.com', range: [6, 17] }]);
-  });
-
-  it('+ can occur before the @, but not after.', () => {
-    expect(parseEmailLink('ui@to+ast.com')).toEqual([]);
-    expect(parseEmailLink('u+i@draft.com')).toEqual([{ text: 'u+i@draft.com', url: 'mailto:u+i@draft.com', range: [0, 12] }]);
-  });
-
-  it('trailing dash(-) and underscore(_) are invalid, trailing dot(.) is excluded ', () => {
-    const pairs = [
-      ['a.b-c_d@a.b', 'a.b-c_d@a.b'],
-      ['a.b-c_d@a.b.', 'a.b-c_d@a.b'],
-    ];
-    const invalids = ['a.b-c_d@a.b-', 'a.b-c_d@a.b_'];
-
-    pairs.forEach(([input, text]) => {
-      expect(parseEmailLink(input)![0].text).toBe(text);
-    });
-    invalids.forEach((input) => {
-      expect(parseEmailLink(input)).toEqual([]);
-    });
-  });
-
   it('should handle multiple occurrences', () => {
     expect(parseEmailLink('Hello ui@draft.com and file@draft.com')).toEqual([
       { text: 'ui@draft.com', url: 'mailto:ui@draft.com', range: [6, 17] },

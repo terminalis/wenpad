@@ -356,7 +356,7 @@ impl GitHub {
 }
 
 /// The token in Credential Manager on Windows and the Keychain on macOS.
-#[cfg(not(target_os = "linux"))]
+#[cfg(all(not(target_os = "linux"), not(feature = "e2e")))]
 mod store {
     use super::Signed;
     use keyring::v1::Entry;
@@ -384,7 +384,7 @@ mod store {
 
 /// The token in the app's keyring file, which oo7 encrypts with the key the Secret portal gives the Flatpak.
 /// Without that key nothing is kept, and the sign-in lasts until WenPad quits.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(feature = "e2e")))]
 mod store {
     use super::Signed;
     use oo7::file::UnlockedKeyring;
@@ -426,6 +426,22 @@ mod store {
             let _ = keyring.delete(&SERVICE).await;
         }
     }
+}
+
+/// Test builds keep no sign-in, so a test never reads or replaces the writer's own.
+#[cfg(feature = "e2e")]
+mod store {
+    use super::Signed;
+
+    pub async fn load() -> Option<Signed> {
+        None
+    }
+
+    pub async fn save(_signed: &Signed) -> bool {
+        false
+    }
+
+    pub async fn forget() {}
 }
 
 #[cfg(test)]

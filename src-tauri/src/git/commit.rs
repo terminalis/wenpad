@@ -3,7 +3,7 @@
 use super::repository::{filter_of, hooks, last_commit, signature, Author, Stop, COMMIT_HOOKS};
 use git2::{Commit, Index, Repository, RepositoryState};
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Component, Path};
 
 /// A path WenPad saved but left out of the commit, and why: `lfs`, `filter` or `ignored`.
 #[derive(Serialize, Debug, PartialEq)]
@@ -66,10 +66,23 @@ pub fn commit(
     if let Some(parent) = &parent {
         only.read_tree(&parent.tree()?)?;
     }
+    let real_root = root
+        .canonicalize()
+        .map_err(|error| git2::Error::from_str(&error.to_string()))?;
     let mut left_out = Vec::new();
     for path in paths {
         let relative = Path::new(path);
         let full = root.join(relative);
+        if path.contains('\\')
+            || !relative
+                .components()
+                .all(|part| matches!(part, Component::Normal(_)))
+            || !inside(&real_root, &full)
+        {
+            return Err(git2::Error::from_str(&format!(
+                "{path} is not inside the repository."
+            )));
+        }
         if full.is_file() {
             if let Some(reason) = kept_out(repo, &index, relative)? {
                 left_out.push(LeftOut {
@@ -111,6 +124,15 @@ pub fn commit(
         hooks: hooks(repo, &config, &COMMIT_HOOKS),
         left_out,
     })
+}
+
+/// Whether `full`'s real path lies inside `real_root`: a path that is gone by its nearest folder that is there, so a
+/// link to a folder outside can't take a commit there.
+fn inside(real_root: &Path, full: &Path) -> bool {
+    full.ancestors()
+        .find(|path| path.exists())
+        .and_then(|path| path.canonicalize().ok())
+        .is_some_and(|real| real.starts_with(real_root))
 }
 
 /// Why a file stays out of the commit, if it does.
@@ -217,6 +239,42 @@ mod tests {
             .unwrap()
             .id;
         assert_ne!(staged, in_head);
+    }
+
+    #[test]
+    fn paths_that_leave_the_repository_are_refused_and_nothing_is_committed() {
+        let (root, _repo) = repository();
+        edit(&root, "a.md", "one\n", "Add a.md");
+        let before = head(&root);
+        let outside = folder().join("x").to_string_lossy().into_owned();
+        for path in [outside.as_str(), "../x", "a/../../x"] {
+            write(&root, "a.md", "two\n");
+            let error = commit(&opened(&root), &[path.to_string()], "Leave", None).unwrap_err();
+            assert_eq!(
+                error.message(),
+                format!("{path} is not inside the repository.")
+            );
+            assert_eq!(head(&root), before);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn paths_through_a_link_to_a_folder_outside_are_refused() {
+        let (root, _repo) = repository();
+        edit(&root, "a.md", "one\n", "Add a.md");
+        let before = head(&root);
+        let outside = folder();
+        write(&outside, "x.md", "outside\n");
+        std::os::unix::fs::symlink(&outside, root.join("link")).unwrap();
+        for path in ["link/x.md", "link/gone.md"] {
+            let error = commit(&opened(&root), &[path.to_string()], "Leave", None).unwrap_err();
+            assert_eq!(
+                error.message(),
+                format!("{path} is not inside the repository.")
+            );
+            assert_eq!(head(&root), before);
+        }
     }
 
     #[test]

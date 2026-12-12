@@ -1,0 +1,349 @@
+/* A copy of src/base.css, the source of truth for these shared values: copy changes across by hand. */
+/* The palette, interface type and base elements, shared by the app and the website. */
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/source-sans-3-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(fonts/source-sans-3-latin-600-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/courier-prime-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400;
+  src: url(fonts/courier-prime-latin-400-italic.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/courier-prime-latin-700-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Courier Prime';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 700;
+  src: url(fonts/courier-prime-latin-700-italic.woff2) format('woff2');
+}
+/* Tokens and base elements. */
+:root {
+  --font-primary: "Courier Prime", "Courier New", monospace;
+  --font-secondary: "Source Sans 3", system-ui, sans-serif;
+  font-family: var(--font-secondary);
+  color: var(--ink);
+  background: var(--bg);
+  color-scheme: light;
+  --radius: 5px;
+  --radius-panel: 8px;
+  --shadow-small: 0 1px 2px #0003;
+  --shadow-popover: 0 2px 6px #0003, 0 8px 20px #0002;
+  --shadow-dialog: 0 8px 32px #0003;
+  --shadow-window: 0 24px 70px #00000024;
+  --scrim: #0005;
+  --icon: 20px;
+  --gutter: max(48px, calc((100% - 1120px) / 2));
+}
+/* The light palette, also pinned on favourite thumbnails and printed files, which stay light in dark appearance. */
+:root,
+.favourite-thumbnail,
+#print-file {
+  --bg: #f4efe6;
+  --surface: #fbf8f2;
+  --ink: #1f2a44;
+  --muted: #4a5570;
+  --accent: #2f6e62;
+  --danger: #b3412f;
+  --action-ink: #fbf8f2;
+  --warm: #e9e2d5;
+  --line: #d9d1c3;
+  /* Text-field edges: at least 3:1 against page, surface and warm band (WCAG 1.4.11), with margin. */
+  --control-line: #6c7489;
+  --code: #f2f0ec;
+  --hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  --raised: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --selected: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  --added: color-mix(in srgb, #28aa50 13%, transparent);
+  --removed: color-mix(in srgb, var(--danger) 18%, transparent);
+  --found: #f4d47c;
+  --found-current: #db963e;
+  --found-ink: #211d17;
+  --syntax-comment: #716b5f;
+  --syntax-string: #a25470;
+  --syntax-url: #2b70a8;
+  --syntax-keyword: #8b4daf;
+  --syntax-number: #935b1a;
+}
+/* Paper is always light: the dark palette is for screens. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    /* Darker surround and lighter page so the page separates (1.29:1). */
+    --bg: #0f1420;
+    --surface: #1f2a44;
+    --ink: #f4efe6;
+    --muted: #b8bfcc;
+    --accent: #6fc2b0;
+    --danger: #f08a76;
+    --action-ink: #0f1420;
+    --warm: #1a2338;
+    --line: #2e3a55;
+    --control-line: #7a8295;
+    --code: #2a344c;
+    --syntax-comment: #a39c8f;
+    --syntax-string: #e2a0b5;
+    --syntax-url: #7db6e4;
+    --syntax-keyword: #c9a0ec;
+    --syntax-number: #e3b67e;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+h4,
+p {
+  margin-top: 0;
+}
+strong {
+  font-weight: 600;
+}
+/* The typewriter face is for display type: headings, the brand and the document name. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.brand {
+  font-family: var(--font-primary);
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.brand strong {
+  font-weight: 700;
+}
+h1 {
+  font-size: 34px;
+  line-height: 1.2;
+}
+h2 {
+  font-size: 23px;
+}
+p {
+  line-height: 1.5;
+}
+a {
+  color: var(--accent);
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button,
+.action {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  padding: 7px 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+/* :where keeps this as weak as a plain button:hover, so component rules still override it. */
+button:hover:where(:not(:disabled)),
+.action:hover {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+button:disabled,
+input:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+input,
+select {
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+input:not([type=checkbox]):not([type=radio]),
+select {
+  border-color: var(--control-line);
+}
+button[aria-pressed="true"] {
+  background: var(--warm);
+  color: var(--accent);
+}
+button.primary,
+.primary {
+  background: var(--accent);
+  color: var(--action-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+button.primary:hover:where(:not(:disabled)),
+.primary:hover:where(:not(:disabled)) {
+  filter: brightness(0.95);
+  background: var(--accent);
+}
+button.primary.danger,
+button.primary.danger:hover:where(:not(:disabled)) {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* Fields already have an edge: the focus ring sits directly on it rather than 3px outside. */
+input:focus-visible,
+select:focus-visible {
+  outline-offset: 0;
+}
+/* WebKit repaints an opaque selection colour, so this one is just short of opaque. */
+::selection {
+  background: color-mix(in srgb, var(--selected) 99%, transparent);
+  color: var(--ink);
+}
+/* !important: a component's own display rule must never reveal a hidden element. */
+[hidden] {
+  display: none !important;
+}
+small {
+  color: var(--muted);
+}
+summary {
+  cursor: pointer;
+}
+.app-icon {
+  display: inline-block;
+  width: var(--icon);
+  height: var(--icon);
+  flex-shrink: 0;
+  vertical-align: middle;
+  pointer-events: none;
+}
+button:has(> .app-icon),
+a:has(> .app-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+/* 760px matches narrow in ui/dom.ts. */
+@media (max-width: 760px) {
+  :root {
+    --gutter: 24px;
+  }
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand strong {
+  font-size: 27px;
+  letter-spacing: -1px;
+}
+.brand img {
+  flex-shrink: 0;
+}
+/* A faint editor window describing WenPad in YAML, behind the words on Home, the landing and the install page: well clear
+   of them (a 64–140px gap that grows with the window) and running off the edge. --snippet-after is how wide they run. */
+.snippet {
+  position: absolute;
+  top: 28px;
+  left: calc(var(--snippet-after) + clamp(64px, (100% - var(--snippet-after)) * 0.25, 140px));
+  width: 640px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-window);
+  opacity: 0.14;
+}
+.snippet-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  font: 600 14px var(--font-secondary);
+}
+.snippet-tile {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius);
+  background: var(--warm);
+  color: var(--accent);
+  font: 700 8px var(--font-primary);
+  letter-spacing: .02em;
+}
+.snippet pre {
+  margin: 0;
+  padding: 14px 0;
+  font: 15px/1.7 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+.snippet-number {
+  display: inline-block;
+  width: 3ch;
+  margin-right: 2ch;
+  color: var(--muted);
+  text-align: right;
+}
+.syntax-comment {
+  color: var(--syntax-comment);
+}
+.syntax-string,
+.syntax-code {
+  color: var(--syntax-string);
+}
+.syntax-url,
+.syntax-html {
+  color: var(--syntax-url);
+}
+.syntax-keyword {
+  color: var(--syntax-keyword);
+}
+.syntax-number {
+  color: var(--syntax-number);
+}

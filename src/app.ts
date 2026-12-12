@@ -14,15 +14,13 @@ import { headingAnchors } from './editor/heading-anchors';
 import { fileTypeForName, type FileType } from './documents/file-types';
 import { clearVersionsAt, moveVersions, recordVersion, versionKey } from './documents/versions';
 import {
-  addFile, addFolder, folderHolding, hideFolder, isAt, loadSources, rememberedFiles,
-  restoreSource, type Revive,
+  addFile, addFolder, folderHolding, hideFolder, isAt, loadSources, rememberedFiles, restoreSource,
 } from './sources/registry';
+import { disk, diskJoin } from './sources/disk';
 import { FolderSource } from './sources/folder';
 import { countFiles, holdsRepository } from './sources/search';
 import { basename, dirname } from './sources/paths';
-import type { DirectoryHandle, FileHandle } from './sources/handle';
 import type { FileSource } from './sources/types';
-import { chooseFile, chooseFolder } from './sources/pickers';
 import { nameDialog, renameDialog } from './ui/file-actions';
 import { openFolderDialog } from './ui/folder-panel';
 import { ask, errorText, notice } from './ui/dom';
@@ -272,27 +270,28 @@ async function refreshHome() {
   target.focus({ preventScroll: true });
 }
 function openFileCommand() {
-  void chooseFile().then(async choice => { if (choice) await openHandles([choice]); }).catch(notice);
+  void disk.openFile().then(async path => { if (path) await openPaths([path]); }).catch(notice);
 }
-/** Opens files handed to WenPad: one picked in Open file, or those the system asked the desktop app to
+/** Opens files handed to WenPad, by full path: one picked in Open file, or those the system asked the desktop app to
  * open. Each joins the open documents, as part of a folder WenPad knows when one holds it, and the first one shows. */
-export async function openHandles(handles: FileHandle[]) {
+export async function openPaths(paths: string[]) {
   let first: OpenDocument | undefined;
-  for (const handle of handles) {
+  for (const path of paths) {
     // A file inside a folder WenPad knows opens as part of that folder.
-    const held = await folderHolding(handle);
-    const source = held?.source ?? await addFile({ handle });
+    const held = folderHolding(path);
+    const source = held?.source ?? await addFile({ path });
     const doc = await load(source, held?.path ?? source.label);
     if (typeof doc !== 'string') first ??= doc;
   }
   if (first) navigate({ screen: 'editor', id: first.session.id }, true);
 }
 function openFolderCommand() {
-  void chooseFolder().then(async choice => { if (choice) await openFolderHandle(choice); }).catch(notice);
+  void disk.chooseFolder().then(async path => { if (path) await openFolderPath(path); }).catch(notice);
 }
-/** Opens a folder as Open folder does once one is picked; the desktop app's Clone opens its clone this way. */
-export async function openFolderHandle(handle: DirectoryHandle) {
-  const folder = await addFolder(handle);
+/** Opens a folder, by full path, as Open folder does once one is picked; the desktop app's Clone opens its clone
+ * this way. */
+export async function openFolderPath(path: string) {
+  const folder = await addFolder(path);
   await adoptFiles(folder);
   showFolder(folder);
 }
@@ -313,7 +312,7 @@ async function adoptFiles(folder: FolderSource) {
   let moved = false, shown = false;
   try {
     for (const file of rememberedFiles()) {
-      const path = await folder.locate(file.locator).catch(() => null);
+      const path = folder.locate(file.locator);
       if (path === null || (await findDraft(folder.id, path)) || openAt(folder.id, path)) continue;
       const open = openAt(file.id, file.label);
       if (open) {
@@ -340,11 +339,11 @@ async function openRecentFolder(id: string) {
 /** Reads a source file into an open document. A document still open in memory, or a stored draft, is
  * checked against the disk the same way. Returns the document, or the reason it couldn't open. */
 async function load(source: FileSource, path: string): Promise<OpenDocument | string> {
-  let disk: DiskText;
+  let onDisk: DiskText;
   try {
-    disk = await readDisk(source, path);
+    onDisk = await readDisk(source, path);
   } catch (error) {
-    const failure = reason(error, source, path);
+    const failure = await reason(error, source, path);
     notice(failure);
     return failure;
   }
@@ -352,15 +351,15 @@ async function load(source: FileSource, path: string): Promise<OpenDocument | st
   const record = known ? null : await findDraft(source.id, path);
   if (known || record) {
     const doc = known ?? retain(record!);
-    await reconcile(doc, disk);
+    await reconcile(doc, onDisk);
     return doc;
   }
   const doc = retain({
-    ...newDraft({ source: disk.source, title: basename(path), fileType: fileTypeForName(path) }),
+    ...newDraft({ source: onDisk.source, title: basename(path), fileType: fileTypeForName(path) }),
     identity: { kind: 'source', sourceId: source.id, path },
-    localBaseline: { source: disk.source, revision: 0, version: disk.version },
+    localBaseline: { source: onDisk.source, revision: 0, version: onDisk.version },
   });
-  await recordVersion(versionKey(source.id, path), 'opened', disk.source, disk.version);
+  await recordVersion(versionKey(source.id, path), 'opened', onDisk.source, onDisk.version);
   return doc;
 }
 /** The single entry for opening a source file. Returns an error reason for the folder panel, or null. */
@@ -385,15 +384,18 @@ async function createFile(source: FolderSource, path: string) {
     await openPath(source, path);
   } catch (error) { notice(error); }
 }
-/** Why a file operation failed. A missing file is named by its path in its source, not its full path on disk. */
-const reason = (error: unknown, source?: FileSource, path?: string) =>
-  error instanceof DOMException && error.name === 'NotFoundError' && source && path
-    ? `${path} is not in ${source.label}.` : errorText(error);
+/** Why a file operation failed. A file missing from a folder is named by its path in the folder, not its full path
+ * on disk. */
+async function reason(error: unknown, source: FileSource, path: string) {
+  const missing = source instanceof FolderSource
+    && (await disk.kind(diskJoin(source.root, path)).catch(() => undefined)) === null;
+  return missing ? `${path} is not in ${source.label}.` : errorText(error);
+}
 /** Resolves with a failure reason for the dialog, or null once the folder exists. */
 async function createFolder(source: FolderSource, path: string): Promise<string | null> {
   try {
     return (await source.createFolder(path)) === 'exists' ? taken(source, path) : null;
-  } catch (error) { return reason(error); }
+  } catch (error) { return errorText(error); }
 }
 /** Rename or move a file in a folder. Its draft, version history and favourite follow it;
  * links are not rewritten. Resolves with a failure reason, or null. */
@@ -438,7 +440,7 @@ function deleteEntry(source: FolderSource, path: string, kind: 'file' | 'directo
     if ((await listRecent()).some(row => row.unsaved && isAt(row.identity, source.id, path)))
       text += ` Unsaved changes kept in this app are deleted too.`;
     if ((await ask(`Delete ${name}?`, text, [['Delete', 'delete', 'danger']])) !== 'delete') return;
-    try { await source.remove(path); } catch (error) { notice(reason(error, source, path)); return; }
+    try { await source.remove(path); } catch (error) { notice(await reason(error, source, path)); return; }
     await extensions.changed?.(source, { kind: 'delete', path }).catch(notice);
     const affected = [...documents.values()].filter(doc => isAt(doc.session.identity, source.id, path));
     const active = !!workspace && affected.includes(workspace.document);
@@ -473,14 +475,14 @@ window.addEventListener('pagehide', (event) => {
   if (!event.persisted) workspace?.controller.dispose();
   void flushAll();
 });
-/** Starts WenPad. The desktop app hands in what only it has: a way to bring back the file handles it stored, and its
- * git. Resolves once the first screen shows. */
-export function start(version: { revive?: Revive; extensions?: Extensions } = {}) {
+/** Starts WenPad. The desktop app hands in what only it has: its git and GitHub. Resolves once the first screen
+ * shows. */
+export function start(version: { extensions?: Extensions } = {}) {
   if (version.extensions) extend(version.extensions);
   return (async () => {
     root.inert = true;
     await prefs.load();
-    await loadSources(version.revive).catch(() => {});
+    await loadSources().catch(() => {});
     // The hash already holds any change made while loading.
     pending = undefined;
     try {

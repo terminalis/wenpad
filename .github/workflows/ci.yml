@@ -31,7 +31,7 @@ jobs:
       - run: npm ci
 
       - name: Build the page Tauri embeds
-        run: npm run build:desktop
+        run: npm run build
 
       - name: Check formatting
         run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
@@ -52,7 +52,7 @@ jobs:
       - run: npm ci
 
       - name: Build the page Tauri embeds
-        run: npm run build:desktop
+        run: npm run build
 
       - name: Run tests
         run: cargo test --locked --manifest-path src-tauri/Cargo.toml
@@ -71,20 +71,38 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  app:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        os: [ubuntu-24.04, windows-latest]
     steps:
       - uses: actions/checkout@v7
+
+      - name: Install system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev librsvg2-dev libssl-dev xdg-utils xvfb xclip
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.engine }}
-      - run: npx playwright test --project=${{ matrix.engine }}
+
+      - name: Build the test app
+        run: npm run app:build-test
+
+      - name: Run the app tests
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:app
+
+      - name: Run the app tests
+        if: runner.os == 'Windows'
+        run: npm run test:app
+

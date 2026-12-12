@@ -1,4 +1,4 @@
-import { change, get, getAll, updateRows } from './database';
+import { store, updateRows } from './store';
 import { isWithin } from '../sources/paths';
 export interface VersionMeta { id: string; key: string; kind: 'opened' | 'saved'; savedAt: number; version: string; size: number; trimmed?: boolean }
 export const versionKey = (sourceId: string, path: string) => sourceId + '\n' + path;
@@ -19,11 +19,11 @@ export function pruneVersions(all: VersionMeta[], limit = perFile, bytes = budge
   return newest.filter(v => remove.has(v)).reverse();
 }
 export async function listVersions(key: string): Promise<VersionMeta[]> {
-  const all = await getAll<VersionMeta>('versions');
+  const all = await store.all<VersionMeta>('versions');
   return all.filter(v => v.key === key).sort((a, b) => b.savedAt - a.savedAt);
 }
 export async function versionSource(id: string): Promise<string> {
-  const body = await get<{ source: string }>('version-bodies', id);
+  const body = await store.get<{ source: string }>('version-bodies', id);
   if (!body) throw Error('This version is no longer stored.');
   return body.source;
 }
@@ -37,29 +37,30 @@ export async function recordVersion(key: string, kind: VersionMeta['kind'], sour
     if (latest?.version === version) return;
     const size = new TextEncoder().encode(source).length;
     const meta: VersionMeta = { id: crypto.randomUUID(), key, kind, savedAt: Date.now(), version, size };
-    await change(['versions', 'version-bodies'], tx => {
-      tx.objectStore('versions').put(meta);
-      tx.objectStore('version-bodies').put({ id: meta.id, source });
-    });
-    const everything = await getAll<VersionMeta>('versions');
+    await store.change([
+      { store: 'version-bodies', key: meta.id, value: { id: meta.id, source } },
+      { store: 'versions', key: meta.id, value: meta },
+    ]);
+    const everything = await store.all<VersionMeta>('versions');
     const remove = pruneVersions(everything);
     if (!remove.length) return;
     const removed = new Set(remove.map(v => v.id));
-    await forget([...removed], tx => {
-      // The oldest survivor of each trimmed file carries the "older versions removed" note.
-      for (const key of new Set(remove.map(v => v.key))) {
-        const oldest = everything.filter(v => v.key === key && !removed.has(v.id))
-          .sort((a, b) => a.savedAt - b.savedAt)[0];
-        if (oldest) tx.objectStore('versions').put({ ...oldest, trimmed: true });
-      }
-    });
+    // The oldest survivor of each trimmed file carries the "older versions removed" note.
+    const noted: VersionMeta[] = [];
+    for (const key of new Set(remove.map(v => v.key))) {
+      const oldest = everything.filter(v => v.key === key && !removed.has(v.id))
+        .sort((a, b) => a.savedAt - b.savedAt)[0];
+      if (oldest) noted.push({ ...oldest, trimmed: true });
+    }
+    await forget([...removed], noted);
   } catch { /* best effort */ }
 }
-/** Deletes versions with their text; `also` changes other versions in the same transaction. */
-const forget = (ids: string[], also?: (tx: IDBTransaction) => void) => change(['versions', 'version-bodies'], tx => {
-  for (const id of ids) { tx.objectStore('versions').delete(id); tx.objectStore('version-bodies').delete(id); }
-  also?.(tx);
-});
+/** Deletes versions, then their text; `keep` replaces other versions in the same change. */
+const forget = (ids: string[], keep: VersionMeta[] = []) => store.change([
+  ...keep.map(v => ({ store: 'versions' as const, key: v.id, value: v })),
+  ...ids.map(id => ({ store: 'versions' as const, key: id, value: null })),
+  ...ids.map(id => ({ store: 'version-bodies' as const, key: id, value: null })),
+]);
 export async function clearVersions(key: string) {
   await forget((await listVersions(key)).map(v => v.id));
 }
@@ -73,7 +74,7 @@ export async function moveVersions(from: string, to: string) {
 export async function clearVersionsAt(sourceId: string, path: string) {
   const prefix = versionKey(sourceId, '');
   try {
-    await forget((await getAll<VersionMeta>('versions'))
+    await forget((await store.all<VersionMeta>('versions'))
       .filter(v => v.key.startsWith(prefix) && isWithin(v.key.slice(prefix.length), path)).map(v => v.id));
   } catch { /* best effort */ }
 }

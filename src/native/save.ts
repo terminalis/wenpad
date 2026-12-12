@@ -4,13 +4,13 @@ import type { FileChange, SaveResult, SaveTools } from '../extensions';
 import type { OpenDocument } from '../documents/open-document';
 import type { FolderSource } from '../sources/folder';
 import { basename, dirname } from '../sources/paths';
+import { loadPreferences, savePreferences } from '../preferences';
 import { notice } from '../ui/dom';
 import { git, type Author, type Outcome } from './git';
 import { github } from './github';
 import { commitTemplate, fillTemplate } from './messages';
 import { placeOf, placeOfDocument, type Place } from './repositories';
 import { askAuthor, saveDialog, type SaveGroup } from './save-dialog';
-import { stored } from './stored';
 
 let ask = { save: saveDialog, author: askAuthor };
 export const useDialogs = (stand: typeof ask) => { ask = stand; };
@@ -20,9 +20,8 @@ const created = new Map<string, Set<string>>();
 /** Told after each commit WenPad makes, so the footer's GitHub status and the Folder panel's count follow. */
 export const committed = new Set<() => unknown>();
 
-const authorStore = stored('wenpad-git-author');
-export function storedAuthor(): Author | null {
-  try { return JSON.parse(authorStore.get() ?? 'null'); } catch { return null; }
+export async function storedAuthor(): Promise<Author | null> {
+  return (await loadPreferences()).gitAuthor ?? null;
 }
 
 const reasons = {
@@ -47,13 +46,13 @@ export function outcomeText(place: Place, outcome: Outcome): string {
 /** Asks once for the name and email to use whenever git has none, and keeps them; null when the writer cancels. */
 export async function fallbackAuthor(repository: string) {
   const author = await ask.author(repository);
-  if (author) authorStore.set(JSON.stringify(author));
+  if (author) await savePreferences({ gitAuthor: author });
   return author;
 }
 
 /** Commits paths, asking once for a name and email when git has none. */
 async function commit(place: Place, paths: string[], message: string): Promise<Outcome> {
-  let outcome = await git.commit(place.root, paths, message, storedAuthor());
+  let outcome = await git.commit(place.root, paths, message, await storedAuthor());
   if (outcome.kind === 'refused' && outcome.reason === 'identity') {
     const author = await fallbackAuthor(place.name);
     if (!author) return outcome;
@@ -85,7 +84,7 @@ async function group(docs: OpenDocument[]): Promise<SaveGroup[]> {
   for (const group of groups.values()) {
     if (!group.place) continue;
     const added = [...(created.get(group.place.root) ?? [])].filter(path => !group.docs.some(d => d.path === path));
-    group.message = fillTemplate(commitTemplate(), [
+    group.message = fillTemplate(await commitTemplate(), [
       ...group.docs.map(({ doc, path }) =>
         ({ path, before: doc.localBaseline?.source ?? null, after: doc.session.current.source })),
       ...added.map(path => ({ path, before: null, after: '' })),

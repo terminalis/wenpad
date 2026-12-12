@@ -1,15 +1,16 @@
-import { readHandle, writeHandle, type FileHandle } from './handle';
+import { disk, diskName, readVersioned } from './disk';
 import type { FileSource } from './types';
-/** One individually opened or saved file. */
+/** One individually opened or saved file; `path` is its full path. */
 export class SingleFileSource implements FileSource {
   readonly kind = 'file';
   readonly label: string;
-  constructor(readonly id: string, private readonly target: { handle: FileHandle; name?: string }) {
-    this.label = target.name ?? target.handle.name ?? 'Untitled file';
+  readonly path: string;
+  constructor(readonly id: string, target: { path: string; name?: string }) {
+    this.path = target.path;
+    this.label = target.name ?? diskName(target.path);
   }
-  get handle() { return this.target.handle; }
-  async read(_path?: string) { return readHandle(this.target.handle); }
-  async write(_path: string, bytes: Uint8Array, expected: string | null) {
-    return writeHandle(this.target.handle, bytes, expected);
+  read(_path?: string) { return readVersioned(this.path); }
+  write(_path: string, bytes: Uint8Array, expected: string | null) {
+    return disk.write(this.path, bytes, expected);
   }
 }

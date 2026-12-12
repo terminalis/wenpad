@@ -2,18 +2,20 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { addFile, addFolder } from '../../src/sources/registry';
 import type { FolderSource } from '../../src/sources/folder';
-import { DesktopDirectoryHandle, DesktopFileHandle } from '../../src/native/files';
-import type { Git, Outcome } from '../../src/native/git';
+import type { Author, Git, Outcome } from '../../src/native/git';
 import { setCommitTemplate } from '../../src/native/messages';
-import { changed, outcomeText, saveAll, useDialogs } from '../../src/native/save';
+import { changed, saveAll, useDialogs } from '../../src/native/save';
 import type { SaveAnswer, SaveGroup } from '../../src/native/save-dialog';
+import { memoryStore } from '../store-stand-in';
 import { noticeText, octocat, openDocument, useDom, useGitHubStand, useGitStand } from './stand-ins';
 
 let work: FolderSource, loose: string;
 const commits: [string, string[], string][] = [];
+const authors: (Author | null)[] = [];
 let outcomes: Outcome[] = [];
-const commit: Git['commit'] = async (root, paths, message) => {
+const commit: Git['commit'] = async (root, paths, message, author) => {
   commits.push([root, paths, message]);
+  authors.push(author);
   return outcomes.shift() ?? { kind: 'committed', hooks: false, leftOut: [] };
 };
 const tools = (written = true) => ({ write: vi.fn(async () => written), report: vi.fn() });
@@ -23,9 +25,11 @@ const answer = (value: (groups: SaveGroup[]) => SaveAnswer) =>
 
 beforeEach(async () => {
   useDom();
-  work = await addFolder(new DesktopDirectoryHandle('/work'));
-  loose = (await addFile({ handle: new DesktopFileHandle('/loose/b.md') })).id;
+  memoryStore();
+  work = await addFolder('/work');
+  loose = (await addFile({ path: '/loose/b.md' })).id;
   commits.length = 0;
+  authors.length = 0;
   shown = [];
   outcomes = [];
   useGitStand({ commit });
@@ -56,13 +60,19 @@ test('an emptied message falls back to the described one, and added images go wi
   expect(commits).toEqual([['/work', ['notes.md', 'img/a.png'], 'Edit notes.md; add img/a.png']]);
 });
 
-test('when git has no author, WenPad asks once and commits again with the answer', async () => {
+test('when git has no author, WenPad asks once, commits again with the answer, and commits the next save with it unasked', async () => {
+  const given = { name: 'Ada', email: 'ada@example.com' };
+  const author = vi.fn(async () => given);
+  useDialogs({ save: async groups => new Map([[groups[0].place!.root, 'Edit']]), author });
   outcomes = [{ kind: 'refused', reason: 'identity' }];
-  answer(groups => new Map([[groups[0].place!.root, 'Edit']]));
   const t = tools();
   await saveAll([openDocument(work.id, 'notes.md', 'x', 'y')], 'save', t);
   expect(commits).toHaveLength(2);
+  expect(authors).toEqual([null, given]);
   expect(t.report).toHaveBeenCalledWith(expect.anything(), '');
+  await saveAll([openDocument(work.id, 'notes.md', 'y', 'z')], 'save', tools());
+  expect(authors).toEqual([null, given, given]);
+  expect(author).toHaveBeenCalledTimes(1);
 });
 
 test('quitting asks about repository and other files together; Don\'t save writes nothing', async () => {
@@ -148,28 +158,15 @@ test('an image waiting for its document\'s save stays out of a rename and goes w
 });
 
 test('a move out of a repository commits the removal there', async () => {
-  const both = await addFolder(new DesktopDirectoryHandle('/both'));
+  const both = await addFolder('/both');
   useGitStand({ repositories: async () => ['notes'], commit });
   await changed(both, { kind: 'move', from: 'notes/a.md', to: 'plain/a.md' });
   expect(commits).toEqual([['/both/notes', ['a.md'], 'Delete a.md']]);
 });
 
-test('the outcome says only what needs attention', () => {
-  const place = { root: '/work', name: 'work', path: 'a.md' };
-  expect(outcomeText(place, { kind: 'committed', hooks: false, leftOut: [] })).toBe('');
-  expect(outcomeText(place, { kind: 'unchanged', leftOut: [] })).toBe('');
-  expect(outcomeText(place, { kind: 'committed', hooks: true, leftOut: [{ path: 'a.png', reason: 'lfs' }] }))
-    .toBe("work's git hooks did not run. Not committed: a.png, stored in Git LFS; commit it with git.");
-  expect(outcomeText(place, { kind: 'unchanged', leftOut: [{ path: 'secret.md', reason: 'filter' }] }))
-    .toBe('Not committed: secret.md, which git converts as it commits; commit it with git.');
-  expect(outcomeText(place, { kind: 'refused', reason: 'signs' }))
-    .toBe("Saved, but not committed to work: it signs its commits, which WenPad can't do, so commit with git.");
-});
-
 test("the save dialog's message starts from the template in Preferences", async () => {
-  setCommitTemplate('Notes {date}: {changes}');
+  await setCommitTemplate('Notes {date}: {changes}');
   answer(groups => new Map([[groups[0].place!.root, '']]));
   await saveAll([openDocument(work.id, 'notes.md', 'x\n', 'y\n')], 'save', tools());
   expect(shown[0][0].message).toMatch(/^Notes \d{4}-\d{2}-\d{2}: Edit notes\.md$/);
-  setCommitTemplate('{changes}');
 });

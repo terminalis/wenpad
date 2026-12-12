@@ -7,7 +7,6 @@ import { basename } from '../sources/paths';
 import type { TreeEntry } from '../sources/types';
 import { button, checkbox, choose, el, notice } from '../ui/dom';
 import { icon, type IconName } from '../ui/icons';
-import type { DesktopDirectoryHandle } from './files';
 import { git } from './git';
 import { commitFirst } from './save';
 
@@ -41,25 +40,25 @@ function chooseEntries(entries: TreeEntry[]) {
 /** Starts the repository: at once in an empty folder, otherwise with the entries the writer keeps as its first commit;
  * with none kept, empty. Resolves false when the writer cancels. */
 async function startRepository(source: FolderSource) {
-  const folder = source.root as DesktopDirectoryHandle, entries = await source.list('');
+  const { root } = source, entries = await source.list('');
   if (!entries.length) {
-    await git.init(folder.path, []);
+    await git.init(root, []);
     return true;
   }
   const kept = await chooseEntries(entries);
   if (!kept) return false;
   if (!kept.length) {
-    await git.init(folder.path, []);
+    await git.init(root, []);
     return true;
   }
-  await git.init(folder.path, entries.map(entry => basename(entry.path)).filter(name => !kept.includes(name)));
-  await commitFirst({ root: folder.path, name: folder.name, path: '' }, await git.untracked(folder.path));
+  await git.init(root, entries.map(entry => basename(entry.path)).filter(name => !kept.includes(name)));
+  await commitFirst({ root, name: source.label, path: '' }, await git.untracked(root));
   return true;
 }
 
 export function offerRepository(source: FolderSource, panel: HTMLElement) {
-  const folder = source.root as DesktopDirectoryHandle, header = panel.querySelector('.folder-header');
-  void git.repositories(folder.path).then(repositories => {
+  const header = panel.querySelector('.folder-header');
+  void git.repositories(source.root).then(repositories => {
     // The panel may have been drawn again meanwhile.
     if (!header?.isConnected || repositories.includes('')) return;
     const section = repositorySection(panel);

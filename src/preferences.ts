@@ -1,4 +1,4 @@
-import { change, get } from './documents/database';
+import { store } from './documents/store';
 import type { Theme } from './documents/types';
 import { notice } from './ui/dom';
 import { signal } from './signal';
@@ -29,19 +29,28 @@ export interface Preferences {
   syntaxHighlighting?: boolean;
   whitespace?: boolean;
   wordWrap?: boolean;
+  /** Where Clone repository's folder picker starts: the folder the last clone went into. */
+  cloneFolder?: string;
+  commitTemplate?: string;
+  /** The name and email for commits whenever git has none. */
+  gitAuthor?: { name: string; email: string };
+}
+declare global {
+  /** The saved theme, which the desktop app gives the page before it loads. */
+  interface Window { wenpadTheme?: unknown }
 }
 export async function loadPreferences(): Promise<Preferences> {
-  return (await get<Preferences>('preferences', 'device')) ?? {};
+  return (await store.get<Preferences>('preferences', 'device')) ?? {};
 }
-/** Merge the patch into the stored preferences, in one transaction. */
+let saving = Promise.resolve();
+/** Merge the patch into the stored preferences. Saves run one at a time, so none loses another's patch. */
 export function savePreferences(patch: Preferences): Promise<void> {
-  return change(['preferences'], tx => {
-    const store = tx.objectStore('preferences'), request = store.get('device');
-    request.onsuccess = () => store.put({ ...request.result, ...patch }, 'device');
+  const saved = saving.then(async () => {
+    await store.change([{ store: 'preferences', key: 'device', value: { ...await loadPreferences(), ...patch } }]);
   });
+  saving = saved.catch(() => {});
+  return saved;
 }
-// A copy of the saved choice that public/theme.js reads synchronously, so the first paint already has the right palette.
-const themeCopy = 'wenpad-theme';
 export class DevicePreferences {
   value: Preferences = { theme: 'system' };
   private changed = signal();
@@ -55,17 +64,14 @@ export class DevicePreferences {
       this.applyTheme();
       this.changed.emit();
     });
-    try {
-      const copy = localStorage.getItem(themeCopy);
-      if (copy === 'light' || copy === 'dark') this.value = { theme: copy };
-    } catch { /* system appearance until load() */ }
+    const saved = window.wenpadTheme;
+    if (saved === 'light' || saved === 'dark') this.value = { theme: saved };
     this.applyTheme();
   }
   async load() {
     try {
       const preferences = await loadPreferences();
       this.value = { theme: 'system', ...preferences };
-      this.copyTheme();
     } catch (e) {
       notice(e);
     }
@@ -74,7 +80,6 @@ export class DevicePreferences {
   }
   async save(patch: Preferences) {
     this.value = { ...this.value, ...patch };
-    if (patch.theme) this.copyTheme();
     this.applyTheme();
     this.changed.emit();
     try {
@@ -82,9 +87,6 @@ export class DevicePreferences {
     } catch (e) {
       notice('Preferences could not be saved on this device. ' + String(e));
     }
-  }
-  private copyTheme() {
-    try { localStorage.setItem(themeCopy, this.value.theme!); } catch { /* the copy is only an optimisation */ }
   }
   /** The appearance in use: the chosen one, or the system's. */
   get appearance() {

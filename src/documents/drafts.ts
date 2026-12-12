@@ -1,5 +1,5 @@
 import { fileName, fileTypeForName, type FileType } from './file-types';
-import { change, get, getAll, updateRows } from './database';
+import { store, updateRows } from './store';
 import { encodeSource } from '../editor/source-projection';
 import { basename, join, suffixed } from '../sources/paths';
 import { isAt, sourceInfo } from '../sources/registry';
@@ -28,12 +28,12 @@ export type DraftWrite =
   | { kind: 'conflict'; stored: DraftRecord }
   | { kind: 'error'; message: string };
 const message = (error: unknown) =>
-  error instanceof Error ? error.message : 'Local storage is unavailable.';
+  typeof error === 'string' ? error : error instanceof Error ? error.message : 'Local storage is unavailable.';
 export async function loadDraft(id: string): Promise<DraftRecord | null> {
-  return (await get<DraftRecord>('documents', id)) ?? null;
+  return (await store.get<DraftRecord>('documents', id)) ?? null;
 }
 export async function listRecent(): Promise<DraftSummary[]> {
-  const rows = await getAll<DraftRecord>('documents');
+  const rows = await store.all<DraftRecord>('documents');
   return rows
     .sort((a, b) => b.lastOpened - a.lastOpened)
     .map(({ id, identity, title, lastOpened, fileType, favourite, current, localBaseline }) => ({
@@ -45,11 +45,11 @@ export async function listRecent(): Promise<DraftSummary[]> {
     }));
 }
 export async function findDraft(sourceId: string, path: string): Promise<DraftRecord | null> {
-  const rows = await getAll<DraftRecord>('documents');
+  const rows = await store.all<DraftRecord>('documents');
   return rows.find(row => isAt(row.identity, sourceId, path)) ?? null;
 }
-export function deleteDraft(id: string): Promise<void> {
-  return change(['documents'], tx => tx.objectStore('documents').delete(id));
+export async function deleteDraft(id: string): Promise<void> {
+  await store.change([{ store: 'documents', key: id, value: null }]);
 }
 /** Point a stored draft that is not open at its file's new path, in another source when `toSourceId` says so;
  * its title follows the file name. */
@@ -60,51 +60,36 @@ export function moveDraft(sourceId: string, from: string, to: string, toSourceId
   } : undefined);
 }
 /** Change a stored draft that no open document holds: its name and type, or whether it is a favourite. */
-export function updateDraft(id: string, patch: Partial<Pick<DraftRecord, 'title' | 'fileType' | 'favourite'>>) {
-  return change(['documents'], tx => {
-    const store = tx.objectStore('documents'), request = store.get(id);
-    request.onsuccess = () => {
-      const row = request.result as DraftRecord | undefined;
-      if (row) store.put({ ...row, ...patch, storageRevision: row.storageRevision + 1 });
-    };
-  });
+export async function updateDraft(id: string, patch: Partial<Pick<DraftRecord, 'title' | 'fileType' | 'favourite'>>) {
+  const row = await store.get<DraftRecord>('documents', id);
+  if (!row) return;
+  const { storageRevision } = row;
+  await store.change([{ store: 'documents', key: id, value: { ...row, ...patch, storageRevision: storageRevision + 1 } }],
+    { store: 'documents', key: id, field: 'storageRevision', value: storageRevision });
 }
 /** Delete the drafts of a deleted file, or of every file under a deleted folder. */
 export function deleteDraftsAt(sourceId: string, path: string): Promise<void> {
   return updateRows<DraftRecord>('documents', row => isAt(row.identity, sourceId, path) ? null : undefined);
 }
-/** Store the draft if the stored copy is still at `expectedStorageRevision`, in one transaction. */
+/** Store the draft if the stored copy is still at `expectedStorageRevision`. */
 export async function saveDraft(record: DraftRecord, expectedStorageRevision: number): Promise<DraftWrite> {
-  let result: DraftWrite | undefined;
   try {
-    await change(['documents'], tx => {
-      const store = tx.objectStore('documents'), request = store.get(record.id);
-      request.onsuccess = () => {
-        const stored = request.result as DraftRecord | undefined;
-        if ((stored?.storageRevision ?? 0) !== expectedStorageRevision) {
-          result = stored
-            ? { kind: 'conflict', stored }
-            : { kind: 'error', message: 'The stored draft was removed. Save a recovery copy.' };
-          return;
-        }
-        const storageRevision = expectedStorageRevision + 1;
-        try {
-          store.put({ ...record, storageRevision });
-          result = { kind: 'saved', storageRevision };
-        } catch (error) {
-          result = { kind: 'error', message: message(error) };
-          tx.abort();
-        }
-      };
-    });
-    return result!;
+    const storageRevision = expectedStorageRevision + 1;
+    if (await store.change([{ store: 'documents', key: record.id, value: { ...record, storageRevision } }], {
+      store: 'documents', key: record.id, field: 'storageRevision',
+      value: expectedStorageRevision === 0 ? null : expectedStorageRevision,
+    })) return { kind: 'saved', storageRevision };
+    const stored = await store.get<DraftRecord>('documents', record.id);
+    return stored
+      ? { kind: 'conflict', stored }
+      : { kind: 'error', message: 'The stored draft was removed. Save a recovery copy.' };
   } catch (error) {
-    return result?.kind === 'error' ? result : { kind: 'error', message: message(error) };
+    return { kind: 'error', message: message(error) };
   }
 }
 interface DraftBackup { format: 'wenpad-drafts'; version: 1; exportedAt: string; drafts: DraftRecord[] }
 async function exportDrafts(): Promise<DraftBackup> {
-  const drafts = await getAll<DraftRecord>('documents');
+  const drafts = await store.all<DraftRecord>('documents');
   return { format: 'wenpad-drafts', version: 1, exportedAt: new Date().toISOString(), drafts };
 }
 const listFile = 'wenpad-drafts.json', notBackup = 'This file is not a WenPad drafts backup.';
@@ -142,16 +127,11 @@ function isBackup(value: unknown): value is DraftBackup {
 export async function importDrafts(value: unknown): Promise<{ restored: number; kept: number }> {
   if (!isBackup(value)) throw Error(notBackup);
   let restored = 0, kept = 0;
-  await change(['documents'], tx => {
-    const store = tx.objectStore('documents');
-    for (const draft of value.drafts) {
-      const request = store.get(draft.id);
-      request.onsuccess = () => {
-        if (request.result) kept++;
-        else { store.put(draft); restored++; }
-      };
-    }
-  });
+  for (const draft of value.drafts) {
+    if (await store.change([{ store: 'documents', key: draft.id, value: draft }],
+      { store: 'documents', key: draft.id, field: 'id', value: null })) restored++;
+    else kept++;
+  }
   return { restored, kept };
 }
 export type DraftStatus =

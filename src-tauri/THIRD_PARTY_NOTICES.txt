@@ -10059,4 +10059,4 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-In Cargo.lock but not built into the app: android_system_properties, bs58, chrono, defmt, defmt-macros, defmt-parser, iana-time-zone, iana-time-zone-haiku, jiff, jiff-core, jiff-static, jiff-tzdb, jiff-tzdb-platform, libappindicator, libappindicator-sys, objc2-io-surface, portable-atomic, portable-atomic-util, ppv-lite86, rand_chacha, ref-cast, ref-cast-impl, tinyvec, tray-icon, zerocopy, zerocopy-derive, zlib-rs.
+In Cargo.lock but not built into the app: android_system_properties, axum, axum-core, bs58, chrono, defmt, defmt-macros, defmt-parser, httpdate, iana-time-zone, iana-time-zone-haiku, jiff, jiff-core, jiff-static, jiff-tzdb, jiff-tzdb-platform, libappindicator, libappindicator-sys, matchit, objc2-io-surface, portable-atomic, portable-atomic-util, ppv-lite86, rand_chacha, ref-cast, ref-cast-impl, ryu, serde_path_to_error, serde_urlencoded, tauri-plugin-wdio, tauri-plugin-wdio-webdriver, tinyvec, tokio-macros, tray-icon, zerocopy, zerocopy-derive, zlib-rs.

@@ -35,11 +35,17 @@ pub fn check_address(url: &str) -> Result<(), Failure> {
     }
 }
 
-/// The folder `git clone` names after a repository at `url`: its last segment, without `.git`.
+/// The folder `git clone` names after a repository at `url`: its last segment, without `.git`. A segment that
+/// could name a place outside the folder it's cloned into names nothing.
 fn clone_name(url: &str) -> Option<&str> {
     let last = url.trim_end_matches('/').rsplit('/').next()?;
     let name = last.strip_suffix(".git").unwrap_or(last);
-    (!name.is_empty()).then_some(name)
+    let leaves = name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains(['\\', ':'])
+        || name.chars().any(char::is_control);
+    (!leaves).then_some(name)
 }
 
 /// Clones the repository at `url` into a new folder inside `into`, named after it, on its default branch, as
@@ -171,6 +177,18 @@ mod tests {
         });
         assert_eq!(ended, Err(message("The clone was cancelled.")));
         assert!(!into.join(&name).exists());
+    }
+
+    #[test]
+    fn a_clone_name_that_would_leave_the_folder_is_refused() {
+        for address in [
+            "https://h/o/C:\\x",
+            "https://h/o/a\\..\\..\\x",
+            "https://h/o/..",
+        ] {
+            assert_eq!(clone_name(address), None, "{address}");
+        }
+        assert_eq!(clone_name("https://h/o/notes.git"), Some("notes"));
     }
 
     #[test]
