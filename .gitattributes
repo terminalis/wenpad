@@ -1,4 +1,5 @@
 # Check text files out with LF everywhere, whatever core.autocrlf says.
 * text=auto eol=lf
 # Preserve the supplied logo bytes across Git checkouts.
-/public/wenpad-logo.svg -text
+/src/native/public/wenpad-logo.svg -text
+/website/wenpad-logo.svg -text

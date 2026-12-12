@@ -1,8 +1,9 @@
 // Screenshots of the real app for the landing page: npm run app:build-test, then npm run landing-shots (Windows).
-// Drives the test app with a sample folder and writes public/landing/<shot>-<theme>-<size>.webp, plus their sizes in
-// src/site/landing-shots.json. Re-run it whenever the workspace changes, then commit both.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Drives the test app with a sample folder and writes website/landing/<shot>-<theme>-<size>.webp, plus their sizes in
+// website/landing-shots.js. Re-run it whenever the workspace changes, then commit both.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import existing from '../website/landing-shots.js';
 import { $, browser, expect } from '@wdio/globals';
 import { fixClock, folder, openFolder, reset, theme, windowSize } from '../tests/app/kit';
 
@@ -119,8 +120,8 @@ async function shot(name: string, t: Theme, size: Size, region?: () => Promise<C
     canvas.getContext('2d')!.drawImage(image, -Math.round(area.x * scale), -Math.round(area.y * scale));
     return canvas.toDataURL('image/webp', 0.92).split(',')[1];
   }, png, clip ?? null);
-  mkdirSync('public/landing', { recursive: true });
-  writeFileSync(`public/landing/${name}-${t}-${size}.webp`, Buffer.from(webp, 'base64'));
+  mkdirSync('website/landing', { recursive: true });
+  writeFileSync(`website/landing/${name}-${t}-${size}.webp`, Buffer.from(webp, 'base64'));
   (dimensions[name] ??= {})[size] =
     [Math.round(clip?.width ?? sizes[size].width), Math.round(clip?.height ?? sizes[size].height)];
 }
@@ -140,11 +141,10 @@ describe('landing shots', () => {
   });
 
   after(() => {
-    const path = 'src/site/landing-shots.json';
-    const all = { ...JSON.parse(readFileSync(path, 'utf8')), ...Object.fromEntries(Object.entries(dimensions)
+    const all: Record<string, unknown> = { ...existing, ...Object.fromEntries(Object.entries(dimensions)
       .map(([name, sizes]) => [name, { desktop: sizes.desktop, phone: sizes.phone }])) };
-    writeFileSync(path, JSON.stringify(Object.fromEntries(Object.keys(all).sort().map(name => [name, all[name]])), null,
-      2) + '\n');
+    writeFileSync('website/landing-shots.js', 'export default ' + JSON.stringify(Object.fromEntries(Object.keys(all)
+      .sort().map(name => [name, all[name]])), null, 2) + ';\n');
   });
 
   for (const size of Object.keys(sizes) as Size[])

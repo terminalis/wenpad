@@ -1,16 +1,16 @@
 // The website's landing page: the slide-in bar and the screenshots of the app.
-import './site.css';
-import shots from './landing-shots.json';
+import shots from './landing-shots.js';
 
-type Shot = keyof typeof shots;
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Screenshots of the real app. Each comes in light and dark; only the one in view loads, and phones get their own
  * size where the shot has one.
+ * @param {string} name
+ * @param {'light' | 'dark'} theme
  */
-const picture = (name: Shot, theme: 'light' | 'dark') => {
-  const { desktop: [width, height], phone } = shots[name] as { desktop: number[]; phone?: number[] };
+const picture = (name, theme) => {
+  const { desktop: [width, height], phone } = shots[name];
   const source = phone
     ? `<source media="(max-width: 760px)" srcset="/landing/${name}-${theme}-phone.webp" width="${phone[0]}" `
       + `height="${phone[1]}">`
@@ -20,22 +20,22 @@ const picture = (name: Shot, theme: 'light' | 'dark') => {
 };
 
 // Each demo names its shots; in a pair the second sits over the first, lower right.
-for (const demo of document.querySelectorAll<HTMLElement>('.demo[data-shots]')) {
-  const names = demo.dataset.shots!.split(' ') as Shot[];
-  const place = (i: number) => (names.length < 2 ? '' : i ? ' shot-front' : ' shot-back');
+for (const demo of document.querySelectorAll('.demo[data-shots]')) {
+  const names = demo.dataset.shots.split(' ');
+  const place = i => (names.length < 2 ? '' : i ? ' shot-front' : ' shot-back');
   demo.innerHTML = names.map((name, i) =>
     `<div class="shot${place(i)}" data-shot="${name}">${picture(name, 'light')}${picture(name, 'dark')}</div>`).join('');
 }
 // A screenshot that fails to load leaves its section showing its text alone.
-for (const image of document.querySelectorAll<HTMLImageElement>('.demo img'))
-  image.addEventListener('error', () => image.closest('.demo')!.classList.add('unavailable'));
+for (const image of document.querySelectorAll('.demo img'))
+  image.addEventListener('error', () => image.closest('.demo').classList.add('unavailable'));
 
 // The bar slides in once no part of the doorway is on screen.
-const bar = document.querySelector<HTMLElement>('.site-bar')!;
+const bar = document.querySelector('.site-bar');
 new IntersectionObserver(([entry]) => bar.classList.toggle('shown', !entry.isIntersecting))
-  .observe(document.querySelector('.doorway')!);
+  .observe(document.querySelector('.doorway'));
 
-for (const link of document.querySelectorAll<HTMLAnchorElement>('a.brand'))
+for (const link of document.querySelectorAll('a.brand'))
   link.addEventListener('click', event => {
     event.preventDefault();
     window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });

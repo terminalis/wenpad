@@ -1,4 +1,4 @@
-@import "../base.css";
+@import url("base.css");
 /* The website: the landing page (the doorway, the slide-in bar, feature sections with screenshots of the app, the
    questions and the closing band) and the install page. */
 .site {

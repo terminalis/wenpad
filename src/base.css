@@ -1,4 +1,5 @@
-/* The palette, interface type and base elements, shared by the app (style.css) and the website (site/site.css). */
+/* The palette, interface type and base elements, shared by the app (style.css) and the website, which keeps a copy
+   in website/base.css. */
 @import "@fontsource/source-sans-3/latin-400.css";
 @import "@fontsource/source-sans-3/latin-600.css";
 @import "@fontsource/courier-prime/latin-400.css";

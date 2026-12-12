@@ -32,11 +32,14 @@ Requires Node.js and npm.
 
     npm run typecheck
     npm test
-    npx playwright install chromium webkit
-    npm run test:browser
     npm run build
 
-`npm run test:browser` starts its own development server and checks the website's pages in Chromium and WebKit.
+`npm test` runs the Vitest suite; the real-app suite is under [Desktop app](#desktop-app).
+
+### Website
+
+The website is the static `website/` folder, with no build step: serve it with any static server to look at it.
+`.github/workflows/pages.yml` deploys it to GitHub Pages when it changes on `main`, adding the third-party notices.
 
 ### Desktop app
 

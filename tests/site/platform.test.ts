@@ -1,4 +1,4 @@
-import { lead, type Visitor } from '../../src/site/platform';
+import { lead, type Visitor } from '../../website/platform.js';
 
 // User agents as these browsers send them: Chromium's reduced form with its platform hint, and Firefox's own.
 const chrome = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36';

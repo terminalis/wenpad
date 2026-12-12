@@ -1,4 +1,4 @@
-{
+export default {
   "files": {
     "desktop": [
       880,
@@ -71,4 +71,4 @@
       547
     ]
   }
-}
+};

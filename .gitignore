@@ -1,10 +1,8 @@
 node_modules/
-dist/
 dist-desktop/
 dist-e2e/
 src-tauri/target/
 src-tauri/gen/
-test-results/
 .worktrees/
 .claude/
 .DS_Store
