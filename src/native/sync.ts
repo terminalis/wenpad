@@ -91,7 +91,7 @@ export async function sync(repo: Repo): Promise<void> {
   }
   let synced: Synced | null;
   try {
-    synced = await signedIn(() => github.sync(repo.root, id, choices, storedAuthor()));
+    synced = await signedIn(async () => github.sync(repo.root, id, choices, await storedAuthor()));
     if (synced?.kind === 'stopped' && synced.reason === 'identity') {
       const author = await fallbackAuthor(repo.name);
       if (!author) return;

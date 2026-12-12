@@ -6,6 +6,7 @@ import { addFolder } from '../../src/sources/registry';
 import { offerRepository } from '../../src/native/folder';
 import type { Outcome } from '../../src/native/git';
 import { buttonNamed, folderPanel, openDialog, useDom, useGitHubStand, useGitStand } from './stand-ins';
+import { memoryStore } from '../store-stand-in';
 
 vi.mock('../../src/app', () => ({ reshow: vi.fn(async () => {}) }));
 
@@ -13,6 +14,7 @@ let work: FolderSource, panel: HTMLElement, outcome: Outcome;
 const calls: unknown[][] = [];
 beforeEach(async () => {
   useDom();
+  memoryStore();
   useGitHubStand();
   calls.length = 0;
   outcome = { kind: 'committed', hooks: false, leftOut: [] };

@@ -1,6 +1,6 @@
 // The save dialog, with a section and commit message for each repository and one for other files, and the
 // one-time question for a name and email when git has none.
-import { button, choose, el, field, onEnter, textField } from '../ui/dom';
+import { button, choose, el, field, notice, onEnter, textField } from '../ui/dom';
 import type { OpenDocument } from '../documents/open-document';
 import type { Author } from './git';
 import { commitTemplate, setCommitTemplate } from './messages';
@@ -77,8 +77,9 @@ export function askAuthor(repository: string) {
 
 /** Preferences › Git: the template the save dialog's commit message starts from. */
 export function gitPreferences() {
-  const template = el('input', { type: 'text', value: commitTemplate(), autocomplete: 'off' });
-  template.oninput = () => setCommitTemplate(template.value);
+  const template = el('input', { type: 'text', autocomplete: 'off' });
+  void commitTemplate().then(value => { template.value = value; }, notice);
+  template.oninput = () => void setCommitTemplate(template.value).catch(notice);
   const panel = el('section', {}, field('Commit message template', template),
     el('p', { className: 'preferences-hint', textContent: "Fills the save dialog's commit message, which you can still "
       + "change each time. {changes} describes what changed, {files} lists the files and {date} is today's date." }));

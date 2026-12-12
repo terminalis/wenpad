@@ -2,7 +2,7 @@
 import { fileTypeForName } from '../documents/file-types';
 import { lineDiff } from '../editor/diff';
 import { headingAnchors } from '../editor/heading-anchors';
-import { stored } from './stored';
+import { loadPreferences, savePreferences } from '../preferences';
 
 /** A file in a commit: its text before (null when it is new) and after. */
 export interface Change { path: string; before: string | null; after: string }
@@ -57,11 +57,10 @@ export function commitMessage(changes: Change[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-const templateStore = stored('wenpad-commit-template');
 /** The writer's template for commit messages, kept on this computer: `{changes}` is WenPad's description of what
  * changed, `{files}` the files and `{date}` today's date. */
-export const commitTemplate = () => templateStore.get() ?? '{changes}';
-export const setCommitTemplate = templateStore.set;
+export const commitTemplate = async () => (await loadPreferences()).commitTemplate ?? '{changes}';
+export const setCommitTemplate = (template: string) => savePreferences({ commitTemplate: template });
 /** A commit message from `template`; an empty template gives WenPad's own description. */
 export function fillTemplate(template: string, changes: Change[], date = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');

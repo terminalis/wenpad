@@ -3,7 +3,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Shared code must not depend on what only the desktop app or the website has, and those two must not depend on
-// each other. Shared code reaches the desktop app's file commands through src/sources/disk.ts alone.
+// each other. Shared code reaches the desktop app's commands through src/sources/disk.ts and src/documents/store.ts
+// alone.
 const root = fileURLToPath(new URL('..', import.meta.url));
 const src = join(root, 'src');
 const within = (folder: string) => (path: string) => path === folder || path.startsWith(folder + sep);
@@ -24,9 +25,9 @@ it('the desktop app and the website import only shared code and their own', () =
     .map(target => `${show(file)} imports ${show(target)}`));
   expect(crossings).toEqual([]);
 });
-it('only the desktop app and the disk import Tauri', () => {
-  const disk = join(src, 'sources', 'disk.ts');
-  const tauri = files.filter(file => !inNative(file) && file !== disk
+it('only the desktop app, the disk and the store import Tauri', () => {
+  const reach = [join(src, 'sources', 'disk.ts'), join(src, 'documents', 'store.ts')];
+  const tauri = files.filter(file => !inNative(file) && !reach.includes(file)
     && specifiers(file).some(s => s.startsWith('@tauri-apps/')));
   expect(tauri.map(show)).toEqual([]);
 });

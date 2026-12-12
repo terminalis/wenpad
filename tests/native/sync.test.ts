@@ -7,6 +7,7 @@ import { repoOfFolder } from '../../src/native/repositories';
 import { committed, useDialogs } from '../../src/native/save';
 import { githubStatus, sync } from '../../src/native/sync';
 import { buttonNamed, field, noticeText, openDialog, openDocument, useDom, useGitHubStand, useGitStand } from './stand-ins';
+import { memoryStore } from '../store-stand-in';
 
 vi.mock('../../src/app', () => ({
   unsavedFiles: vi.fn(() => []),
@@ -20,6 +21,7 @@ const doc = (path: string) => openDocument(work.id, path);
 
 beforeEach(async () => {
   useDom();
+  memoryStore();
   vi.mocked(unsavedFiles).mockReturnValue([]);
   vi.mocked(reshow).mockClear();
   work = await addFolder('/work');

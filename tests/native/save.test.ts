@@ -6,6 +6,7 @@ import type { Author, Git, Outcome } from '../../src/native/git';
 import { setCommitTemplate } from '../../src/native/messages';
 import { changed, saveAll, useDialogs } from '../../src/native/save';
 import type { SaveAnswer, SaveGroup } from '../../src/native/save-dialog';
+import { memoryStore } from '../store-stand-in';
 import { noticeText, octocat, openDocument, useDom, useGitHubStand, useGitStand } from './stand-ins';
 
 let work: FolderSource, loose: string;
@@ -24,6 +25,7 @@ const answer = (value: (groups: SaveGroup[]) => SaveAnswer) =>
 
 beforeEach(async () => {
   useDom();
+  memoryStore();
   work = await addFolder('/work');
   loose = (await addFile({ path: '/loose/b.md' })).id;
   commits.length = 0;
@@ -163,9 +165,8 @@ test('a move out of a repository commits the removal there', async () => {
 });
 
 test("the save dialog's message starts from the template in Preferences", async () => {
-  setCommitTemplate('Notes {date}: {changes}');
+  await setCommitTemplate('Notes {date}: {changes}');
   answer(groups => new Map([[groups[0].place!.root, '']]));
   await saveAll([openDocument(work.id, 'notes.md', 'x\n', 'y\n')], 'save', tools());
   expect(shown[0][0].message).toMatch(/^Notes \d{4}-\d{2}-\d{2}: Edit notes\.md$/);
-  setCommitTemplate('{changes}');
 });

@@ -1,4 +1,4 @@
-import { change, getAll } from '../documents/database';
+import { store } from '../documents/store';
 import type { Identity } from '../documents/types';
 import { FolderSource } from './folder';
 import type { SourceInfo } from './info';
@@ -11,7 +11,7 @@ interface SourceRecord { id: string; kind: SourceKind; label: string; locator: s
 const records = new Map<string, SourceRecord>();
 const open = new Map<string, FileSource>();
 export async function loadSources() {
-  for (const row of await getAll<SourceRecord>('sources')) records.set(row.id, row);
+  for (const row of await store.all<SourceRecord>('sources')) records.set(row.id, row);
 }
 export const recentFolders = () =>
   [...records.values()].filter(row => row.kind === 'folder' && row.locator).sort((a, b) => b.lastOpened - a.lastOpened);
@@ -23,8 +23,8 @@ export async function hideFolder(id: string) {
   if (!row) return;
   const hidden = { ...row, hidden: true };
   records.set(id, hidden);
-  // Best effort, as remember: kept for this session if IndexedDB can't store it.
-  try { await change(['sources'], tx => tx.objectStore('sources').put(hidden)); } catch {}
+  // Best effort, as remember: kept for this session if it can't be stored.
+  try { await store.change([{ store: 'sources', key: id, value: hidden }]); } catch {}
 }
 /** The files opened on their own, with the full path that reopens each. */
 export const rememberedFiles = () =>
@@ -49,8 +49,8 @@ async function remember(source: FileSource, locator: SourceRecord['locator']) {
   const row = { id: source.id, kind: source.kind, label: source.label, locator, lastOpened: Date.now() };
   records.set(row.id, row);
   open.set(source.id, source);
-  // Best effort: a source IndexedDB can't store still works for this session.
-  try { await change(['sources'], tx => tx.objectStore('sources').put(row)); } catch {}
+  // Best effort: a source that can't be stored still works for this session.
+  try { await store.change([{ store: 'sources', key: row.id, value: row }]); } catch {}
 }
 const existing = (kind: SourceKind, path: string) =>
   [...records.values()].find(row => row.kind === kind && row.locator === path)?.id;

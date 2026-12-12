@@ -1,11 +1,14 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   DraftAutosave,
+  importDrafts,
+  saveDraft,
   type DraftWrite,
   type DraftRecord,
 } from '../../src/documents/drafts';
 import { DocumentSession } from '../../src/documents/session';
 import { saveState } from '../../src/documents/save-state';
+import { memoryStore } from '../store-stand-in';
 afterEach(() => vi.useRealTimers());
 const edit = (s: DocumentSession, text: string) =>
   s.applyWriteSource(text, 'typing', s.bookmark);
@@ -138,4 +141,29 @@ test('save state says whether a file is saved, unsaved or not saved yet', () => 
   const identity = { kind: 'source', sourceId: 'f', path: 'a.md' } as const;
   expect(saveState(identity, current, { source: 'a', revision: 1, version: 'v' })).toBe('Saved');
   expect(saveState(identity, current, { source: 'b', revision: 1, version: 'v' })).toBe('Unsaved changes (kept in this app)');
+});
+const record = (id: string, storageRevision: number): DraftRecord => ({
+  ...draft, id, identity: { kind: 'local', id }, current: { source: id, revision: 0 }, lastOpened: 1, storageRevision,
+});
+test('saveDraft refuses a write whose storage revision moved on, and reports the stored row', async () => {
+  const { rows } = memoryStore(), stored = record('a', 2);
+  rows('documents').set('a', stored);
+  expect(await saveDraft({ ...record('a', 1), title: 'mine' }, 1)).toEqual({ kind: 'conflict', stored });
+  expect(rows('documents').get('a')).toEqual(stored);
+  expect(await saveDraft(record('a', 2), 2)).toEqual({ kind: 'saved', storageRevision: 3 });
+  expect(await saveDraft(record('b', 0), 0)).toEqual({ kind: 'saved', storageRevision: 1 });
+});
+test('saveDraft on a removed draft says so', async () => {
+  const { rows } = memoryStore();
+  expect(await saveDraft(record('a', 1), 1))
+    .toEqual({ kind: 'error', message: 'The stored draft was removed. Save a recovery copy.' });
+  expect(rows('documents').size).toBe(0);
+});
+test('importDrafts never replaces a draft already on this device', async () => {
+  const { rows } = memoryStore(), mine = { ...record('a', 5), title: 'mine' };
+  rows('documents').set('a', mine);
+  const backup = { format: 'wenpad-drafts', version: 1, exportedAt: '', drafts: [record('a', 1), record('b', 1)] };
+  expect(await importDrafts(backup)).toEqual({ restored: 1, kept: 1 });
+  expect(rows('documents').get('a')).toEqual(mine);
+  expect(rows('documents').get('b')).toEqual(record('b', 1));
 });

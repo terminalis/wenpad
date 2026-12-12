@@ -4,15 +4,16 @@ import { openFolderPath } from '../../src/app';
 import { openClone } from '../../src/native/clone';
 import type { Cloned, Listed } from '../../src/native/github';
 import { memoryDisk } from '../disk-stand-in';
+import { memoryStore } from '../store-stand-in';
 import { buttonNamed, field, noticeText, octocat, openDialog, useDom, useGitHubStand } from './stand-ins';
 
 vi.mock('../../src/app', () => ({ openFolderPath: vi.fn(async () => {}) }));
-let stand: ReturnType<typeof memoryDisk>;
+let stand: ReturnType<typeof memoryDisk>, state: ReturnType<typeof memoryStore>;
 beforeEach(() => {
   useDom();
   vi.mocked(openFolderPath).mockClear();
   stand = memoryDisk({}, '/work');
-  localStorage.removeItem('wenpad-clone-folder');
+  state = memoryStore();
 });
 
 const repository = (n: number): Listed =>
@@ -80,11 +81,24 @@ test('a cancelled picker clones nothing, and the next Clone… starts where the 
   expect(buttonNamed('Clone…', openDialog()!)!.disabled).toBe(false);
   buttonNamed('Clone…', openDialog()!)!.click();
   await vi.waitFor(() => expect(openFolderPath).toHaveBeenCalled());
+  expect(state.rows('preferences').get('device')).toEqual({ cloneFolder: '/work' });
   openClone();
   field('Repository address').value = 'https://github.com/owner/other.git';
   buttonNamed('Clone…', openDialog()!)!.click();
   await vi.waitFor(() => expect(stand.disk.chooseFolder).toHaveBeenCalledTimes(3));
   expect(stand.disk.chooseFolder).toHaveBeenLastCalledWith({ title: 'Clone into', start: '/work' });
+});
+
+test('a failed read of the saved clone folder says so and starts nothing', async () => {
+  const github = useGitHubStand();
+  state.store.get = async () => { throw 'The state folder could not be read.'; };
+  openClone();
+  field('Repository address').value = 'https://github.com/owner/notes.git';
+  buttonNamed('Clone…', openDialog()!)!.click();
+  await vi.waitFor(() => expect(openDialog()!.textContent).toContain('The state folder could not be read.'));
+  expect(stand.disk.chooseFolder).not.toHaveBeenCalled();
+  expect(github.clone).not.toHaveBeenCalled();
+  expect(buttonNamed('Clone…', openDialog()!)!.disabled).toBe(false);
 });
 
 test('Cancel during a clone stops it', async () => {
